@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/EffectChain.h"
 #include "engine/MonitorSource.h"
 #include "engine/NoteSynth.h"
 #include "engine/TakeAudio.h"
@@ -24,9 +25,13 @@ struct VoiceSnapshot
     bool hasTake = false;
     std::int64_t takeStartSample = 0;
     std::int64_t takeLatencyOffsetSamples = 0;
-    /// The channel of the active take that plays: processed if recorded, else DI (F-WI-02); null if the
-    /// voice has no take or its file is missing. Freed with the snapshot on the GUI thread.
+    /// The channel of the active take that plays: processed if recorded, else DI (F-WI-02); DI if the voice
+    /// has an effect chain (F-FX-02); null if the voice has no take or its file is missing. Freed with the
+    /// snapshot on the GUI thread.
     std::shared_ptr<const TakeAudio> audio;
+    /// The effects that make the processed signal from the DI (F-FX-02), null if the voice has none that is
+    /// switched on. Then the take and the monitored processed input play through them.
+    std::shared_ptr<EffectChain> effects;
     /// The voice's notes in the score as sound (F-NA-05), null if it has none; they play instead of the take
     /// while the snapshot plays the transcription.
     std::shared_ptr<const SynthNotes> notes;

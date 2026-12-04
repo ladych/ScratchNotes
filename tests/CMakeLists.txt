@@ -4,6 +4,7 @@ add_executable(snotes_tests
     engine/AudioEngineTest.cpp
     engine/AudioRingBufferTest.cpp
     engine/ClickTrackTest.cpp
+    engine/EffectChainTest.cpp
     engine/InputMeterTest.cpp
     engine/LatencyProbeTest.cpp
     engine/NoteSynthTest.cpp
@@ -59,6 +60,7 @@ add_executable(snotes_tests
     ui/AudioStatusTest.cpp
     ui/BeatTapperTest.cpp
     ui/DocumentControllerTest.cpp
+    ui/EffectRackTest.cpp
     ui/GridCorrectionTest.cpp
     ui/LatencyCalibrationTest.cpp
     ui/LatencyCompensationTest.cpp

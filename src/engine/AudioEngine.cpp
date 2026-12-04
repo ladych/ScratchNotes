@@ -3,11 +3,16 @@
 namespace snotes::engine
 {
 
-void AudioEngine::prepare(double sampleRate) noexcept
+void AudioEngine::prepare(double sampleRate)
 {
     parts_.tone.prepare(sampleRate);
     parts_.probe.prepare(sampleRate);
     click_.prepare(sampleRate);
+    // The device is not running yet, so the audio thread does not process the effects meanwhile.
+    if (const ProjectSnapshot* const snapshot = parts_.snapshots.acquire(); snapshot != nullptr)
+        for (const auto& voice : snapshot->voices)
+            if (voice.effects)
+                voice.effects->prepare(sampleRate);
 }
 
 void AudioEngine::process(
@@ -29,6 +34,8 @@ void AudioEngine::process(
             click_.render(outputs, numOutputs, numSamples, block.position, snapshot->clickBpm);
         }
         PlaybackMixer::renderMonitoring(*snapshot, inputs, numInputs, outputs, numOutputs, numSamples);
+        mixer_.renderEffects(
+            *snapshot, block.playing, block.position, inputs, numInputs, outputs, numOutputs, numSamples);
     }
     parts_.probe.process(inputs, numInputs, outputs, numOutputs, numSamples);
     parts_.transport.endBlock(block, numSamples);

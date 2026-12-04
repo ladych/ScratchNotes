@@ -70,6 +70,34 @@ public:
     void setNoteEdit(const rhythm::NoteEdit& edit);
 };
 
+struct EffectData
+{
+    std::string id;
+    /// Identifies the plugin on every computer, e.g. "VST3-Amp-1a2b3c4d-5e6f7a8b" (ui::IPluginHost).
+    std::string pluginId;
+    /// Shown while the plugin is missing, too.
+    std::string name;
+};
+
+/// One effect in the effect chain of a voice (F-FX-01), with the plugin's saved state (F-FX-06).
+class Effect : public TreeNode
+{
+public:
+    Effect(juce::ValueTree tree, juce::UndoManager* undoManager);
+
+    [[nodiscard]] std::string id() const;
+    [[nodiscard]] std::string pluginId() const;
+    [[nodiscard]] std::string name() const;
+    [[nodiscard]] bool isBypassed() const;
+    /// The plugin's state as Base64, empty before it was first stored.
+    [[nodiscard]] std::string state() const;
+
+    /// Undoable.
+    void setBypassed(bool bypassed);
+    /// Not undoable: it follows the plugin, whose own changes are no edits of the project.
+    void setState(const std::string& state);
+};
+
 struct VoiceData
 {
     std::string id;
@@ -123,6 +151,16 @@ public:
     void removeTake(int index);
     /// Ignores ids of takes the voice does not have.
     void setActiveTake(const std::string& id);
+
+    /// The effect chain (F-FX-01), in the order the signal runs through it; every change is undoable.
+    [[nodiscard]] int numEffects() const;
+    [[nodiscard]] Effect effect(int index) const;
+    [[nodiscard]] std::optional<Effect> findEffect(const std::string& id) const;
+    /// Appends the effect at the end of the chain.
+    Effect addEffect(const EffectData& data);
+    void removeEffect(int index);
+    /// Moves the effect at `from` to `to`; ignores indexes outside the chain.
+    void moveEffect(int from, int to);
 };
 
 /// Settings of the whole mix.

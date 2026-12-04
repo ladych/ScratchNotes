@@ -47,8 +47,8 @@ Scratch Notes nimmt Improvisationen auf E-Gitarre und E-Bass auf, mit DI- und be
 
 ### 1.5 Abgrenzungskriterien
 
-- Kein Plugin-Hosting, keine Plugin-Version
-- Kein Audio-Schnitt, keine Effekte, kein Mixer über Lautstärke/Stumm/Solo hinaus
+- Keine Plugin-Version (Scratch Notes als Plugin in einer DAW). Plugin-Hosting (VST3) und Effektketten je Stimme kamen am 04.12.2026 auf Wunsch von Alex als AP12 dazu (Abschnitt 5.11)
+- Kein Audio-Schnitt, kein Mixer über Lautstärke/Stumm/Solo und Effektkette hinaus
 - Kein vollständiger Noteneditor
 - Kein Training eigener Modelle, keine Cloud-Dienste
 
@@ -93,7 +93,8 @@ Audio-Positionen werden in Samples der Aufnahme gespeichert, musikalische Positi
 | Entität | Wichtige Attribute | Bemerkung |
 | --- | --- | --- |
 | Project | name, sampleRate, voices\[\], beatGrid, meterReadings\[\], chosenMeter, mix | Wurzelobjekt, `projekt.snotes` |
-| Voice | id, name, profileId, inputDi, inputWet (optional), gain, mute, solo, monitor, takes\[\], activeTakeId | Stimme = ein Instrument |
+| Voice | id, name, profileId, inputDi, inputWet (optional), gain, mute, solo, monitor, takes\[\], activeTakeId, effects\[\] | Stimme = ein Instrument |
+| Effect | id, pluginId, name, bypass, state (Base64) | Effektkette der Stimme in Signalreihenfolge (AP12) |
 | Take | id, diFile, wetFile (optional), startSample, latencyOffsetSamples, recordedAt | Dateien relativ in `audio/` |
 | InstrumentProfile | id, name, strings\[\] (MIDI-Noten tief → hoch), frets, clef | MVP: guitar6-e, guitar7-gs, bass4-e, bass5-gs |
 | BeatGrid | beats\[\] (Sample-Positionen), downbeatPhase, source (auto/edited) | gemeinsam für alle Stimmen |
@@ -213,6 +214,21 @@ LH = Abschnitt im Lastenheft.
 | F-UI-04 | Dunkles und helles Farbschema; Default ist der Hell-/Dunkelmodus des Betriebssystems und folgt dessen Wechsel | Muss (MVP) |
 | F-UI-05 | Farbschema im Menü Hilfe wählbar (Systemeinstellung, Dunkel, Hell); die Wahl wird gespeichert und gilt sofort, ohne Neustart | Muss (MVP) |
 
+### 5.11 Effektkette und Plugin-Host (AP12, ergänzt 04.12.2026)
+
+Jede Stimme kann eine Kette von VST3-Plugins haben, etwa eine Amp-Simulation. Die Kette macht aus dem DI-Signal das bearbeitete Signal; die Aufnahme bleibt roh, damit die Notenerkennung unverändert auf dem DI arbeitet.
+
+| ID | Anforderung | Priorität |
+| --- | --- | --- |
+| F-FX-01 | Effektkette je Stimme: Plugins hinzufügen, entfernen, umsortieren, einzeln umgehen (Bypass); rückgängig machbar | Muss (v1.0) |
+| F-FX-02 | Die Kette bearbeitet das DI-Signal: Wiedergabe spielt die DI-Datei durch die Kette statt der bearbeitet-Datei; Mithören „bearbeitet“ führt den DI-Eingang live durch die Kette; Ausgabe stereo | Muss (v1.0) |
+| F-FX-03 | Latenzausgleich: bei der Wiedergabe wird die Latenz der Plugins ausgeglichen; beim Mithören wird sie angezeigt | Muss (v1.0) |
+| F-FX-04 | VST3-Plugins suchen (Windows, Linux); Liste bekannter Plugins wird gespeichert; ein beim Suchen abstürzendes Plugin wird beim nächsten Mal übersprungen | Muss (v1.0) |
+| F-FX-05 | Plugin-Editor in eigenem Fenster | Muss (v1.0) |
+| F-FX-06 | Kette und Plugin-Zustände werden im Projekt gespeichert; ein auf dem Rechner fehlendes Plugin wird übersprungen, sein Eintrag und Zustand bleiben erhalten | Muss (v1.0) |
+
+Plugins laufen im Audio-Thread in Blöcken von höchstens 512 Samples; Q-04 gilt für den Host-Code, nicht für das Innere fremder Plugins. Ein abstürzendes Plugin beendet das Programm; die Wiederherstellungsdatei (F-AU-06) schützt die Aufnahme.
+
 ## 6 Benutzeroberfläche
 
 Ein Hauptfenster mit drei Bereichen: oben Transportleiste, links die **Spurenansicht** (Stimmen mit Eingängen, Rec-Taste, Pegel, Lautstärke, Wellenform der Takes und Beat-Raster darüber), rechts bzw. umschaltbar die **Notenansicht** (Partitur mit Noten und Tab, Taktart-Auswahl oben). Unten die Statusleiste mit Treiber, Puffer und Latenz wie bei Drum Programmer. Der [GUI-Entwurf v0.1](GUI-Entwurf_v0.1.png) ([hell](GUI-Entwurf_v0.1_hell.png)) aus AP0 zeigt dieses Hauptfenster mit allen MVP-Elementen und den v1.0-Elementen ausgegraut; die Legende ordnet jedem Bereich seine Anforderungen zu. Alex hat ihn am 17.10.2026 als Referenz bestätigt.
@@ -263,7 +279,8 @@ Die Vorgaben E-01 bis E-09 gelten unverändert wie im Pflichtenheft von Drum Pro
 | AP9 | Korrektur | Taktart wählen, Beat-Raster bearbeiten, Mitklopfen, Noten korrigieren, Neuberechnung mit Erhalt der Korrekturen, mitlaufende Position, Nachspielen | F-KO-01 bis 05, F-TB-03, F-NA-04, F-NA-05 | 30 | 36,0 |
 | AP10 | Windows und Robustheit | WAV-Import, ASIO/WASAPI-Tests, Geräteausfall | F-AU-06, F-PJ-05, F-AO-03, F-AO-04, Q-09 | 14 | 16,8 |
 | AP11 | Stabilisierung und Release | Bends/Slides (Soll), PDF-Export (Soll), Dauertest, Bugfixing, Release-Pakete (AppImage, Windows-Installer) | F-TX-11, F-EX-03, Q-03, Q-11 | 20 | 24,0 |
-| | **Summe** | | | **244** | **292,8** |
+| AP12 | Effektkette und Plugin-Host (ergänzt 04.12.2026) | 12.1 Effektkette in Engine und Projektdatei mit Latenzausgleich; 12.2 VST3-Host mit Plugin-Suche, Effektkette-Fenster und Plugin-Editor | F-FX-01 bis 06 | 16 | 19,2 |
+| | **Summe** | | | **260** | **312,0** |
 
 **Reihenfolge.** AP0 bis AP8 bilden den MVP (180 Std. netto, 216 Std. mit Puffer). AP4 bis AP6 lassen sich vor AP2/AP3 ziehen, falls die Transkription zuerst erprobt werden soll: Sie brauchen nur WAV-Dateien und das Kommandozeilen-Werkzeug. Empfehlung: Reihenfolge wie oben, weil die Latenz-Architektur das größere Architektur-Risiko ist und das Aufnehmen früh im Alltag nutzbar wird.
 

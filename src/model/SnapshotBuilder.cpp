@@ -1,6 +1,7 @@
 #include "model/SnapshotBuilder.h"
 
 #include <cstddef>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -9,7 +10,10 @@ namespace snotes::model
 namespace
 {
 
-engine::VoiceSnapshot voiceSnapshot(const Voice& voice, bool anySolo, const TakeAudioSource& audio)
+engine::VoiceSnapshot voiceSnapshot(const Voice& voice,
+                                    bool anySolo,
+                                    const TakeAudioSource& audio,
+                                    const EffectChainSource& effects)
 {
     engine::VoiceSnapshot entry;
     entry.inputDi = voice.inputDi();
@@ -17,12 +21,15 @@ engine::VoiceSnapshot voiceSnapshot(const Voice& voice, bool anySolo, const Take
     entry.gain = static_cast<float>(voice.gain());
     entry.audible = !voice.isMuted() && (!anySolo || voice.isSolo());
     entry.monitor = voice.monitor();
+    if (effects)
+        entry.effects = effects(voice);
     if (const auto take = voice.activeTake())
     {
         entry.hasTake = true;
         entry.takeStartSample = take->startSample();
         entry.takeLatencyOffsetSamples = take->latencyOffsetSamples();
-        const auto wet = take->wetFile();
+        // The effect chain makes the processed signal from the DI (F-FX-02).
+        const auto wet = entry.effects ? std::string{} : take->wetFile();
         entry.audio = audio(wet.empty() ? take->diFile() : wet);
     }
     return entry;
@@ -45,8 +52,10 @@ void addNotes(engine::ProjectSnapshot& snapshot, const Project& project, std::ve
 
 } // namespace
 
-std::unique_ptr<const engine::ProjectSnapshot>
-SnapshotBuilder::build(const Project& project, const TakeAudioSource& audio, const ScoreNotesSource& notes)
+std::unique_ptr<const engine::ProjectSnapshot> SnapshotBuilder::build(const Project& project,
+                                                                      const TakeAudioSource& audio,
+                                                                      const ScoreNotesSource& notes,
+                                                                      const EffectChainSource& effects)
 {
     auto snapshot = std::make_unique<engine::ProjectSnapshot>();
     snapshot->sampleRate = project.sampleRate();
@@ -61,7 +70,7 @@ SnapshotBuilder::build(const Project& project, const TakeAudioSource& audio, con
             anySolo = true;
 
     for (int index = 0; index < project.numVoices(); ++index)
-        snapshot->voices.push_back(voiceSnapshot(project.voice(index), anySolo, audio));
+        snapshot->voices.push_back(voiceSnapshot(project.voice(index), anySolo, audio, effects));
     if (project.playback() == Project::Playback::transcription)
     {
         snapshot->playsTranscription = true;
