@@ -392,6 +392,71 @@ TEST_F(ProjectTest, FAU04_RemovingTheLastTakeLeavesNoActiveTake)
     EXPECT_FALSE(voice.activeTake().has_value());
 }
 
+TEST_F(ProjectTest, FFX01_EffectChainIsEditedWithUndo)
+{
+    auto voice = addGuitar();
+    EXPECT_EQ(voice.numEffects(), 0);
+    EXPECT_FALSE(voice.findEffect("e1").has_value());
+
+    undoManager.beginNewTransaction();
+    voice.addEffect({.id = "e1", .pluginId = "VST3-Amp-1", .name = "Amp"});
+    voice.addEffect({.id = "e2", .pluginId = "VST3-Hall-2", .name = "Hall"});
+    ASSERT_EQ(voice.numEffects(), 2);
+    EXPECT_EQ(voice.effect(0).id(), "e1");
+    EXPECT_EQ(voice.effect(0).pluginId(), "VST3-Amp-1");
+    EXPECT_EQ(voice.effect(0).name(), "Amp");
+    EXPECT_FALSE(voice.effect(0).isBypassed());
+    EXPECT_EQ(voice.findEffect("e2")->name(), "Hall");
+
+    undoManager.beginNewTransaction();
+    voice.moveEffect(1, 0);
+    EXPECT_EQ(voice.effect(0).id(), "e2");
+    undoManager.beginNewTransaction();
+    voice.effect(0).setBypassed(true);
+    EXPECT_TRUE(voice.effect(0).isBypassed());
+    undoManager.beginNewTransaction();
+    voice.removeEffect(0);
+    EXPECT_EQ(voice.numEffects(), 1);
+
+    undoManager.undo();
+    undoManager.undo();
+    EXPECT_FALSE(voice.effect(0).isBypassed());
+    undoManager.undo();
+    EXPECT_EQ(voice.effect(0).id(), "e1");
+    undoManager.undo();
+    EXPECT_EQ(voice.numEffects(), 0);
+}
+
+TEST_F(ProjectTest, FFX01_MovingIgnoresIndexesOutsideTheChain)
+{
+    auto voice = addGuitar();
+    voice.addEffect({.id = "e1", .pluginId = "p1", .name = "A"});
+    voice.addEffect({.id = "e2", .pluginId = "p2", .name = "B"});
+
+    voice.moveEffect(-1, 0);
+    voice.moveEffect(2, 0);
+    voice.moveEffect(0, -1);
+    voice.moveEffect(0, 2);
+    voice.moveEffect(1, 1);
+
+    EXPECT_EQ(voice.effect(0).id(), "e1");
+    EXPECT_EQ(voice.effect(1).id(), "e2");
+}
+
+TEST_F(ProjectTest, FFX06_PluginStateIsStoredWithoutUndo)
+{
+    auto voice = addGuitar();
+    auto effect = voice.addEffect({.id = "e1", .pluginId = "p1", .name = "A"});
+    EXPECT_EQ(effect.state(), "");
+    undoManager.beginNewTransaction();
+
+    effect.setState("QUJD");
+
+    EXPECT_EQ(voice.effect(0).state(), "QUJD");
+    undoManager.undo(); // undoes adding the effect, not the state
+    EXPECT_EQ(voice.numEffects(), 0);
+}
+
 TEST_F(ProjectTest, FPJ04_ChangesCanBeUndone)
 {
     addGuitar();

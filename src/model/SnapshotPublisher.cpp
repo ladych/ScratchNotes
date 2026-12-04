@@ -11,16 +11,17 @@ namespace snotes::model
 SnapshotPublisher::SnapshotPublisher(juce::ValueTree project,
                                      ProjectSnapshotExchange& exchange,
                                      TakeAudioSource audio,
-                                     ScoreNotesSource notes)
+                                     ScoreNotesSource notes,
+                                     EffectChainSource effects)
     : project_(std::move(project)), exchange_(exchange), audio_(std::move(audio)), notes_(std::move(notes)),
-      listener_(project_, [this] { publish(); })
+      effects_(std::move(effects)), listener_(project_, [this] { publish(); })
 {
     publish();
 }
 
 void SnapshotPublisher::publish()
 {
-    exchange_.publish(SnapshotBuilder::build(Project{project_, nullptr}, audio_, notes_));
+    exchange_.publish(SnapshotBuilder::build(Project{project_, nullptr}, audio_, notes_, effects_));
 }
 
 } // namespace snotes::model

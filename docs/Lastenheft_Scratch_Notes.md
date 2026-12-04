@@ -172,7 +172,7 @@ Die Module werden in das neue Repository kopiert, nicht als gemeinsame Bibliothe
 
 Zu jeder Frage steht ein Vorschlag. Ein „ok“ übernimmt ihn.
 
-- [x] **7.1 Woher kommt das bearbeitete Signal?** Aus Hardware (Modeler, Amp, Pedale) über einen zweiten Eingang, oder soll Scratch Notes selbst Plugins (VST3, z. B. Amp-Simulationen) laden? → *Vorschlag: Hardware; Plugin-Hosting nicht in v1.0, weil es den Umfang stark vergrößert.* → **Entschieden 15.10.2026:** Hardware, kein Plugin-Hosting in v1.0
+- [x] **7.1 Woher kommt das bearbeitete Signal?** Aus Hardware (Modeler, Amp, Pedale) über einen zweiten Eingang, oder soll Scratch Notes selbst Plugins (VST3, z. B. Amp-Simulationen) laden? → *Vorschlag: Hardware; Plugin-Hosting nicht in v1.0, weil es den Umfang stark vergrößert.* → **Entschieden 15.10.2026:** Hardware, kein Plugin-Hosting in v1.0 → **Geändert 04.12.2026:** Alex wünscht eine Effektkette je Spur und einen VST3-Plugin-Host; beides kommt als AP12 dazu (Pflichtenheft 5.11). Hardware als Quelle des bearbeiteten Signals bleibt möglich
 - [x] **7.2 Monitoring:** Hört der Spieler sich über das Interface (Direct Monitoring, ohne Latenz) oder über Scratch Notes (Software-Monitoring)? → *Vorschlag: beides; Software-Monitoring je Stimme ein- und ausschaltbar. Das 5-ms-Ziel gilt für Software-Monitoring und Overdub.* → **Entschieden 15.10.2026:** beides, Software-Monitoring je Stimme schaltbar
 - [x] **7.3 Mehrere Stimmen:** gleichzeitig (mehrere Musiker live), nacheinander per Overdub, oder beides? → *Vorschlag: beides; MVP mit Overdub, gleichzeitige Aufnahme in v1.0.* → **Entschieden 15.10.2026:** beides, schon im MVP (Proberaum mit zwei Gitarristen)
 - [x] **7.4 Gemeinsames Tempo:** Ein Beat-Raster für alle Stimmen eines Projekts, oder eins je Stimme? → *Vorschlag: ein gemeinsames Raster, damit alle Stimmen in einer Partitur und einer MIDI-Datei zusammenpassen; bei Overdub folgt der zweite Spieler ja der ersten Aufnahme.* → **Entschieden 15.10.2026:** ein gemeinsames Beat-Raster je Projekt
@@ -190,8 +190,8 @@ Zu jeder Frage steht ein Vorschlag. Ein „ok“ übernimmt ihn.
 
 ## 8. Out of Scope (vorerst)
 
-- Plugin-Hosting und Plugin-Version (siehe 7.1)
-- Audio-Schnitt, Mixing, Effekte über Lautstärke/Stumm/Solo hinaus
+- Plugin-Version (siehe 7.1; Plugin-Hosting ist seit 04.12.2026 eingeplant)
+- Audio-Schnitt, Mixing über Lautstärke/Stumm/Solo und Effektkette hinaus
 - Vollständiger Noteneditor (siehe 7.7)
 - Training eigener Modelle; Cloud-Dienste
 - Echtzeit-Transkription (siehe 7.11)

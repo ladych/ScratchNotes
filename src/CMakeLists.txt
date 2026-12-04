@@ -5,6 +5,7 @@ add_library(snotes_core STATIC
     engine/AudioEngine.cpp
     engine/AudioRingBuffer.cpp
     engine/ClickTrack.cpp
+    engine/EffectChain.cpp
     engine/InputMeter.cpp
     engine/LatencyProbe.cpp
     engine/NoteSynth.cpp
@@ -62,6 +63,7 @@ add_library(snotes_core STATIC
     ui/AudioStatus.cpp
     ui/BeatTapper.cpp
     ui/DocumentController.cpp
+    ui/EffectRack.cpp
     ui/GridCorrection.cpp
     ui/LatencyCalibration.cpp
     ui/LatencyCompensation.cpp

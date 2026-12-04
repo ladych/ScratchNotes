@@ -21,7 +21,8 @@ public:
     SnapshotPublisher(juce::ValueTree project,
                       ProjectSnapshotExchange& exchange,
                       TakeAudioSource audio,
-                      ScoreNotesSource notes);
+                      ScoreNotesSource notes,
+                      EffectChainSource effects = {});
 
     void publish();
 
@@ -30,6 +31,7 @@ private:
     ProjectSnapshotExchange& exchange_;
     TakeAudioSource audio_;
     ScoreNotesSource notes_;
+    EffectChainSource effects_;
     TreeChangeListener listener_;
 };
 

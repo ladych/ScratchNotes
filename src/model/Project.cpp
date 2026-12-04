@@ -344,6 +344,87 @@ void Voice::setActiveTake(const std::string& id)
         setString(ids::activeTakeId, id);
 }
 
+int Voice::numEffects() const
+{
+    return tree().getChildWithName(ids::effects).getNumChildren();
+}
+
+Effect Voice::effect(int index) const
+{
+    return {tree().getChildWithName(ids::effects).getChild(index), undoManager()};
+}
+
+std::optional<Effect> Voice::findEffect(const std::string& id) const
+{
+    auto found = tree().getChildWithName(ids::effects).getChildWithProperty(ids::id, toJuce(id));
+    if (!found.isValid())
+        return std::nullopt;
+    return Effect{found, undoManager()};
+}
+
+Effect Voice::addEffect(const EffectData& data)
+{
+    juce::ValueTree effect{ids::effect};
+    effect.setProperty(ids::id, toJuce(data.id), nullptr);
+    effect.setProperty(ids::pluginId, toJuce(data.pluginId), nullptr);
+    effect.setProperty(ids::name, toJuce(data.name), nullptr);
+    mutableTree().getOrCreateChildWithName(ids::effects, undoManager()).appendChild(effect, undoManager());
+    return {effect, undoManager()};
+}
+
+void Voice::removeEffect(int index)
+{
+    mutableTree().getChildWithName(ids::effects).removeChild(index, undoManager());
+}
+
+void Voice::moveEffect(int from, int to)
+{
+    auto effects = mutableTree().getChildWithName(ids::effects);
+    const int count = effects.getNumChildren();
+    if (from < 0 || from >= count || to < 0 || to >= count || from == to)
+        return;
+    effects.moveChild(from, to, undoManager());
+}
+
+Effect::Effect(juce::ValueTree tree, juce::UndoManager* undoManager) : TreeNode(std::move(tree), undoManager)
+{
+}
+
+std::string Effect::id() const
+{
+    return getString(ids::id);
+}
+
+std::string Effect::pluginId() const
+{
+    return getString(ids::pluginId);
+}
+
+std::string Effect::name() const
+{
+    return getString(ids::name);
+}
+
+bool Effect::isBypassed() const
+{
+    return getInt(ids::bypass, 0) != 0;
+}
+
+std::string Effect::state() const
+{
+    return getString(ids::state);
+}
+
+void Effect::setBypassed(bool bypassed)
+{
+    set(ids::bypass, bypassed ? 1 : 0);
+}
+
+void Effect::setState(const std::string& state)
+{
+    mutableTree().setProperty(ids::state, toJuce(state), nullptr);
+}
+
 Mix::Mix(juce::ValueTree tree, juce::UndoManager* undoManager) : TreeNode(std::move(tree), undoManager) {}
 
 double Mix::masterGain() const

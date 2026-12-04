@@ -17,6 +17,8 @@ inline const juce::Identifier beatGrid{"BEAT_GRID"};
 inline const juce::Identifier meterReading{"METER_READING"};
 inline const juce::Identifier mix{"MIX"};
 inline const juce::Identifier noteEdit{"NOTE_EDIT"};
+inline const juce::Identifier effects{"EFFECTS"};
+inline const juce::Identifier effect{"EFFECT"};
 
 // Properties
 inline const juce::Identifier formatVersion{"formatVersion"};
@@ -61,6 +63,9 @@ inline const juce::Identifier deleted{"deleted"};
 inline const juce::Identifier toPitch{"toPitch"};
 inline const juce::Identifier string{"string"};
 inline const juce::Identifier durationTicks{"durationTicks"};
+inline const juce::Identifier pluginId{"pluginId"};
+inline const juce::Identifier bypass{"bypass"};
+inline const juce::Identifier state{"state"};
 
 /// Runtime-only marker for a take whose audio file was missing when the project was loaded
 /// (F-PJ-03). It is never written to projekt.snotes.

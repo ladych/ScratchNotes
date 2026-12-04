@@ -107,6 +107,33 @@ TEST_F(SnapshotBuilderTest, FWI02_PlaysTheDiChannelWithoutProcessedOne)
     EXPECT_EQ(build()->voices[0].audio, di);
 }
 
+TEST_F(SnapshotBuilderTest, FFX02_VoiceWithEffectChainPlaysItsDiChannelThroughIt)
+{
+    const auto di = files.add("audio/t1 DI.wav");
+    files.add("audio/t1 bearbeitet.wav");
+    addVoice("v1", 0).addTake(
+        {.id = "t1", .diFile = "audio/t1 DI.wav", .wetFile = "audio/t1 bearbeitet.wav"});
+    addVoice("v2", 1);
+    const auto chain =
+        std::make_shared<engine::EffectChain>(std::vector<std::shared_ptr<engine::AudioEffect>>{});
+    std::vector<std::string> asked;
+
+    const auto snapshot = SnapshotBuilder::build(
+        project,
+        files.source(),
+        [this] { return scoreNotes; },
+        [&](const Voice& voice) -> std::shared_ptr<engine::EffectChain>
+        {
+            asked.push_back(voice.id());
+            return voice.id() == "v1" ? chain : nullptr;
+        });
+
+    EXPECT_EQ(asked, (std::vector<std::string>{"v1", "v2"}));
+    EXPECT_EQ(snapshot->voices[0].effects, chain);
+    EXPECT_EQ(snapshot->voices[0].audio, di);
+    EXPECT_EQ(snapshot->voices[1].effects, nullptr);
+}
+
 TEST_F(SnapshotBuilderTest, FPJ03_MissingTakeFilePlaysNothing)
 {
     addVoice("v1", 0).addTake({.id = "t1", .diFile = "audio/weg.wav"});

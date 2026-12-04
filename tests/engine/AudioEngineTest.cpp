@@ -1,5 +1,7 @@
 #include "engine/AudioEngine.h"
 
+#include "engine/FakeEffect.h"
+
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -189,6 +191,34 @@ TEST(AudioEngineTest, FWI06_MonitoringWorksWhileStopped)
     // The second block hears the first (the tone) through the cable.
     EXPECT_GT(std::abs(first[5]), 0.0F);
     EXPECT_EQ(second, first);
+}
+
+TEST(AudioEngineTest, FFX02_VoicesWithEffectsPlayThroughTheirChain)
+{
+    LoopbackRig rig{kBlock};
+    auto effect = std::make_shared<FakeEffect>(0.5F, 0.5F);
+    auto voice = playing(impulseAt(3, 100), 0, 0);
+    voice.effects = std::make_shared<EffectChain>(std::vector<std::shared_ptr<AudioEffect>>{effect});
+    rig.publish({voice});
+    rig.transport.play();
+
+    const auto played = rig.run(1);
+
+    EXPECT_FLOAT_EQ(played[3], 0.5F);
+    EXPECT_EQ(effect->blockSizes.size(), 1U);
+}
+
+TEST(AudioEngineTest, FFX03_PrepareSetsUpTheEffectsOfTheCurrentSnapshot)
+{
+    LoopbackRig rig{kBlock};
+    auto effect = std::make_shared<FakeEffect>();
+    VoiceSnapshot withEffects;
+    withEffects.effects = std::make_shared<EffectChain>(std::vector<std::shared_ptr<AudioEffect>>{effect});
+    rig.publish({VoiceSnapshot{}, withEffects});
+
+    rig.engine.prepare(96000.0);
+
+    EXPECT_DOUBLE_EQ(effect->preparedRate, 96000.0);
 }
 
 TEST(AudioEngineTest, Q01_ProbeMeasuresTheLoopback)

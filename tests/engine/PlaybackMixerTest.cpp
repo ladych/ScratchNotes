@@ -1,5 +1,7 @@
 #include "engine/PlaybackMixer.h"
 
+#include "engine/FakeEffect.h"
+
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -183,6 +185,171 @@ TEST(PlaybackMixerTest, FNA05_TheTranscriptionPlaysInsteadOfTheTakes)
             out.left[index],
             0.25F * NoteSynth::sampleAt(notes->notes.front(), 1 + static_cast<std::int64_t>(index), 1000.0));
     EXPECT_EQ(out.left, out.right);
+}
+
+std::shared_ptr<EffectChain> chainOf(const std::shared_ptr<FakeEffect>& effect)
+{
+    return std::make_shared<EffectChain>(std::vector<std::shared_ptr<AudioEffect>>{effect});
+}
+
+TEST(PlaybackMixerTest, FFX02_TakePlaysThroughTheChainInStereo)
+{
+    ProjectSnapshot snapshot;
+    snapshot.masterGain = 0.5F;
+    auto effect = std::make_shared<FakeEffect>(0.5F, 2.0F);
+    auto voice = voiceWith(take({1.0F, 1.0F, 1.0F, 1.0F}));
+    voice.effects = chainOf(effect);
+    snapshot.voices.push_back(voice);
+    PlaybackMixer mixer;
+    Outputs out;
+
+    mixer.renderTakes(snapshot, 0, out.channels.data(), 3, 4);
+    EXPECT_THAT(out.left, Each(0.0F)); // left to renderEffects
+
+    mixer.renderEffects(snapshot, true, 0, nullptr, 0, out.channels.data(), 3, 4);
+    EXPECT_THAT(out.left, Each(0.25F));
+    EXPECT_THAT(out.right, Each(1.0F));
+}
+
+TEST(PlaybackMixerTest, FFX03_TakeIsReadAheadByTheChainLatency)
+{
+    ProjectSnapshot snapshot;
+    auto voice = voiceWith(take({1.0F, 2.0F, 3.0F, 4.0F, 5.0F, 6.0F}));
+    voice.takeStartSample = 10;
+    voice.takeLatencyOffsetSamples = 3;
+    voice.effects = chainOf(std::make_shared<FakeEffect>(1.0F, 1.0F, 2));
+    snapshot.voices.push_back(voice);
+    PlaybackMixer mixer;
+    Outputs out;
+
+    // The take plays from song sample 7, ahead by the chain's 2 samples of latency: from 5.
+    mixer.renderEffects(snapshot, true, 5, nullptr, 0, out.channels.data(), 1, 4);
+
+    EXPECT_THAT(out.left, ElementsAre(1.0F, 2.0F, 3.0F, 4.0F));
+}
+
+TEST(PlaybackMixerTest, FFX02_MonitoredProcessedSignalIsTheDiInputThroughTheChain)
+{
+    const std::array<float, 4> di{0.1F, 0.2F, 0.3F, 0.4F};
+    const std::array<float, 4> wet{1.0F, 1.0F, 1.0F, 1.0F};
+    const std::array<const float*, 2> inputs{di.data(), wet.data()};
+    ProjectSnapshot snapshot;
+    VoiceSnapshot voice;
+    voice.inputDi = 0;
+    voice.inputWet = 1;
+    voice.monitor = MonitorSource::processed;
+    voice.audible = false; // monitored even while muted, like without chain
+    voice.effects = chainOf(std::make_shared<FakeEffect>(2.0F, 2.0F));
+    snapshot.voices.push_back(voice);
+    PlaybackMixer mixer;
+    Outputs out;
+
+    PlaybackMixer::renderMonitoring(snapshot, inputs.data(), 2, out.channels.data(), 2, 4);
+    EXPECT_THAT(out.left, Each(0.0F)); // not the hardware's processed input
+
+    mixer.renderEffects(snapshot, false, 0, inputs.data(), 2, out.channels.data(), 2, 4);
+    EXPECT_THAT(out.left, ElementsAre(0.2F, 0.4F, 0.6F, 0.8F));
+    EXPECT_EQ(out.left, out.right);
+}
+
+TEST(PlaybackMixerTest, FFX02_MonitoredDiStaysWithoutTheChain)
+{
+    const std::array<float, 4> di{0.1F, 0.2F, 0.3F, 0.4F};
+    const std::array<const float*, 1> inputs{di.data()};
+    ProjectSnapshot snapshot;
+    VoiceSnapshot voice;
+    voice.inputDi = 0;
+    voice.monitor = MonitorSource::di;
+    voice.effects = chainOf(std::make_shared<FakeEffect>(2.0F, 2.0F));
+    snapshot.voices.push_back(voice);
+    PlaybackMixer mixer;
+    Outputs out;
+
+    PlaybackMixer::renderMonitoring(snapshot, inputs.data(), 1, out.channels.data(), 1, 4);
+    mixer.renderEffects(snapshot, false, 0, inputs.data(), 1, out.channels.data(), 1, 4);
+
+    EXPECT_THAT(out.left, ElementsAre(0.1F, 0.2F, 0.3F, 0.4F));
+}
+
+TEST(PlaybackMixerTest, FFX02_ChainRunsOnSilenceWhenNothingPlaysButIsNotHeardWhileMuted)
+{
+    const std::array<float, 4> di{1.0F, 1.0F, 1.0F, 1.0F};
+    std::array<const float*, 2> inputs{di.data(), nullptr};
+    ProjectSnapshot snapshot;
+    auto effect = std::make_shared<FakeEffect>(1.0F, 1.0F);
+    auto muted = voiceWith(take({1.0F, 1.0F, 1.0F, 1.0F}));
+    muted.audible = false;
+    muted.effects = chainOf(effect);
+    // Monitoring without a usable DI input adds nothing.
+    auto noInput = muted;
+    noInput.audible = true;
+    noInput.audio = nullptr;
+    noInput.monitor = MonitorSource::processed;
+    auto missingInput = noInput;
+    missingInput.inputDi = 5;
+    auto inactiveInput = noInput;
+    inactiveInput.inputDi = 1;
+    snapshot.voices = {muted, noInput, missingInput, inactiveInput};
+    PlaybackMixer mixer;
+    Outputs out;
+
+    mixer.renderEffects(snapshot, true, 0, inputs.data(), 2, out.channels.data(), 1, 4);
+
+    EXPECT_THAT(out.left, Each(0.0F));
+    EXPECT_THAT(effect->blockSizes, ElementsAre(4, 4, 4, 4)); // tails ring out
+}
+
+TEST(PlaybackMixerTest, FFX02_StoppedOrTranscriptionPlaysNoTakeThroughTheChain)
+{
+    ProjectSnapshot snapshot;
+    auto voice = voiceWith(take({1.0F, 1.0F, 1.0F, 1.0F}));
+    voice.effects = chainOf(std::make_shared<FakeEffect>());
+    snapshot.voices.push_back(voice);
+    PlaybackMixer mixer;
+    Outputs out;
+
+    mixer.renderEffects(snapshot, false, 0, nullptr, 0, out.channels.data(), 1, 4);
+    snapshot.playsTranscription = true;
+    mixer.renderEffects(snapshot, true, 0, nullptr, 0, out.channels.data(), 1, 4);
+
+    EXPECT_THAT(out.left, Each(0.0F));
+}
+
+TEST(PlaybackMixerTest, FFX02_LongBlocksRunThroughTheChainInChunks)
+{
+    ProjectSnapshot snapshot;
+    auto effect = std::make_shared<FakeEffect>();
+    auto voice = voiceWith(take(std::vector<float>(600, 1.0F)));
+    voice.effects = chainOf(effect);
+    snapshot.voices.push_back(voice);
+    PlaybackMixer mixer;
+    std::vector<float> left(600, 0.0F);
+    std::array<float*, 1> outputs{left.data()};
+
+    mixer.renderEffects(snapshot, true, 0, nullptr, 0, outputs.data(), 1, 600);
+
+    EXPECT_THAT(effect->blockSizes, ElementsAre(PlaybackMixer::kChunk, 600 - PlaybackMixer::kChunk));
+    EXPECT_THAT(left, Each(1.0F));
+}
+
+TEST(PlaybackMixerTest, FFX02_AnEmptyChainCountsAsNone)
+{
+    const std::array<float, 4> wet{0.5F, 0.5F, 0.5F, 0.5F};
+    const std::array<const float*, 2> inputs{nullptr, wet.data()};
+    ProjectSnapshot snapshot;
+    auto voice = voiceWith(take({1.0F, 1.0F, 1.0F, 1.0F}));
+    voice.inputWet = 1;
+    voice.monitor = MonitorSource::processed;
+    voice.effects = std::make_shared<EffectChain>(std::vector<std::shared_ptr<AudioEffect>>{});
+    snapshot.voices.push_back(voice);
+    PlaybackMixer mixer;
+    Outputs out;
+
+    mixer.renderEffects(snapshot, true, 0, inputs.data(), 2, out.channels.data(), 1, 4);
+    EXPECT_THAT(out.left, Each(0.0F));
+    mixer.renderTakes(snapshot, 0, out.channels.data(), 1, 4);
+    PlaybackMixer::renderMonitoring(snapshot, inputs.data(), 2, out.channels.data(), 1, 4);
+    EXPECT_THAT(out.left, Each(1.5F));
 }
 
 } // namespace
