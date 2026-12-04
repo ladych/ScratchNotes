@@ -59,6 +59,15 @@ TEST(AboutInfoTest, Q12_TheAsioSdkAndItsTrademarkNoticeOnlyInTheAsioBuild)
     EXPECT_EQ(asio->licenseText.text, "GPLv3");
 }
 
+TEST(AboutInfoTest, Q12_NamesTheVst3SdkOfThePluginHost)
+{
+    const auto info = makeAboutInfo("1.0", false);
+    const auto* vst3 = find(info, "VST3");
+    ASSERT_NE(vst3, nullptr);
+    EXPECT_EQ(vst3->licenseText.text, "GPLv3");
+    EXPECT_THAT(vst3->notice, HasSubstr("trademark"));
+}
+
 TEST(AboutInfoTest, Q12_EveryComponentHasAuthorLicenseAndWebLinks)
 {
     for (const auto& component : makeAboutInfo("1.0", true).components)

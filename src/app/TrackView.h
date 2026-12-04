@@ -47,6 +47,8 @@ struct TrackViewContext
     std::function<std::vector<std::string>()> inputNames;
     /// Folder of the project, if it has one yet.
     std::function<std::optional<std::filesystem::path>()> projectFolder;
+    /// Opens the effect chain window of a voice (F-FX-01).
+    std::function<void(const std::string& voiceId)> showEffects;
 };
 
 class TrackRowComponent;
@@ -78,7 +80,7 @@ private:
 };
 
 /// Humble object (E-03): the track view (GUI-Entwurf v0.1, items 5, 6 and 8). One row per voice with name,
-/// instrument profile, take choice, inputs, R/M/S/I, volume, input meters and the waveforms of the active
+/// instrument profile, take choice, inputs, R/M/S/FX/I, volume, input meters and the waveforms of the active
 /// take on a common time line with the song position; a click into the waveforms moves the position. The
 /// content comes from ui::trackRows, every edit goes to ui::TrackEditor, the RecordingController or the
 /// TransportControl.

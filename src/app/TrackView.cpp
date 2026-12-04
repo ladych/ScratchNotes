@@ -20,7 +20,7 @@ constexpr int kPadding = 6;
 constexpr int kLineHeight = 26;
 constexpr int kCaptionHeight = 14;
 constexpr int kSmallButton = 30;
-constexpr int kMonitorWidth = 130;
+constexpr int kMonitorWidth = 104;
 constexpr int kMeterIntervalMs = 33;
 constexpr int kMetersWidth = 2 * kMeterWidth + 3 * 2;
 constexpr int kLaneGap = 2;
@@ -203,25 +203,10 @@ public:
     {
         setUpHeader();
         setUpButtons();
-        for (auto* component : std::initializer_list<juce::Component*>{&name_,
-                                                                       &remove_,
-                                                                       &profile_,
-                                                                       &take_,
-                                                                       &importTake_,
-                                                                       &deleteTake_,
-                                                                       &diCaption_,
-                                                                       &wetCaption_,
-                                                                       &di_,
-                                                                       &wet_,
-                                                                       &arm_,
-                                                                       &mute_,
-                                                                       &solo_,
-                                                                       &monitor_,
-                                                                       &gain_,
-                                                                       &diMeter_,
-                                                                       &wetMeter_,
-                                                                       &wetLane_,
-                                                                       &diLane_})
+        for (auto* component : std::initializer_list<juce::Component*>{
+                 &name_,       &remove_, &profile_, &take_,     &importTake_, &deleteTake_, &diCaption_,
+                 &wetCaption_, &di_,     &wet_,     &arm_,      &mute_,       &solo_,       &effects_,
+                 &monitor_,    &gain_,   &diMeter_, &wetMeter_, &wetLane_,    &diLane_})
             addAndMakeVisible(component);
     }
 
@@ -246,6 +231,7 @@ public:
         arm_.setToggleState(row.armed, juce::dontSendNotification);
         mute_.setToggleState(row.muted, juce::dontSendNotification);
         solo_.setToggleState(row.solo, juce::dontSendNotification);
+        effects_.setToggleState(row.effects > 0, juce::dontSendNotification);
         monitor_.setSelectedItemIndex(static_cast<int>(row.monitor), juce::dontSendNotification);
         if (!gain_.isMouseButtonDown())
             gain_.setValue(row.gain, juce::dontSendNotification);
@@ -339,6 +325,7 @@ private:
         solo_.setTooltip(i18n::trJuce("Solo"));
         solo_.setClickingTogglesState(true);
         solo_.onClick = [this] { editor().setSolo(id_, solo_.getToggleState()); };
+        setUpEffectsButton();
         fill(monitor_, ui::monitorChoices());
         monitor_.setTooltip(
             i18n::trJuce("Hear the processed or the DI input while playing (software monitoring)"));
@@ -353,6 +340,15 @@ private:
         gain_.setTooltip(i18n::trJuce("Volume"));
         // One undo step per drag, not per pixel.
         gain_.onDragEnd = [this] { editor().setGain(id_, gain_.getValue()); };
+    }
+
+    /// Opens the effect chain (F-FX-01); lit while the voice has effects.
+    void setUpEffectsButton()
+    {
+        effects_.setButtonText("FX");
+        effects_.setTooltip(i18n::trJuce("Effect chain: plugins that make the processed signal from the DI"));
+        effects_.setColour(juce::TextButton::buttonOnColourId, theme::colours().accent);
+        effects_.onClick = [this] { view_.context().showEffects(id_); };
     }
 
     void layOutHeader(juce::Rectangle<int> header)
@@ -379,7 +375,7 @@ private:
         wet_.setBounds(line);
         header.removeFromTop(kPadding);
         line = header.removeFromTop(kLineHeight);
-        for (auto* button : {&arm_, &mute_, &solo_})
+        for (auto* button : {&arm_, &mute_, &solo_, &effects_})
         {
             button->setBounds(line.removeFromLeft(kSmallButton));
             line.removeFromLeft(4);
@@ -418,6 +414,7 @@ private:
     juce::TextButton arm_;
     juce::TextButton mute_;
     juce::TextButton solo_;
+    juce::TextButton effects_;
     juce::ComboBox monitor_;
     juce::Slider gain_;
     InputMeterBar diMeter_;

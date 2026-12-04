@@ -38,6 +38,13 @@ target_compile_definitions(snotes_juce PUBLIC
     $<$<PLATFORM_ID:Linux>:JUCE_JACK=1>
     $<$<PLATFORM_ID:Linux>:JUCE_ALSA=1>)
 
+# VST3 plugin host for the effect chains (AP12, F-FX-04). The VST3 SDK comes with JUCE, under the Steinberg
+# licence or GPLv3; GPLv3 is compatible with our AGPLv3 (section 13), like the ASIO SDK. Only the app links
+# juce_audio_processors; the core library sees plugins through ui::IPluginHost.
+if(SNOTES_BUILD_APP)
+    target_compile_definitions(snotes_juce PUBLIC JUCE_PLUGINHOST_VST3=1)
+endif()
+
 # ASIO (F-AO-03): Steinberg publishes the ASIO SDK under GPLv3 since October 2025, which is compatible
 # with our AGPLv3 (section 13). The build downloads the pinned release from Steinberg instead of keeping a
 # copy in the repository; SNOTES_ASIO_SDK_DIR uses a local copy instead (e.g. for offline builds).

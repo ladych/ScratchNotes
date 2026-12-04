@@ -91,6 +91,18 @@ ThirdPartyComponent asioSdk()
             .notice = "ASIO is a trademark and software of Steinberg Media Technologies GmbH."};
 }
 
+/// Hosts the plugins of the effect chains (F-FX-04); comes with JUCE, used under GPLv3.
+ThirdPartyComponent vst3Sdk()
+{
+    return {.name = "VST3 SDK",
+            .author = "Steinberg Media Technologies GmbH",
+            .usage = i18n::tr("Loads VST3 plugins for the effect chains"),
+            .license = "GNU General Public License v3.0",
+            .website = {"steinberg.net/developers", "https://www.steinberg.net/developers/"},
+            .licenseText = {"GPLv3", "https://www.gnu.org/licenses/gpl-3.0.html"},
+            .notice = "VST is a trademark of Steinberg Media Technologies GmbH."};
+}
+
 /// Runs the neural network of the note detection (F-TX-02).
 ThirdPartyComponent onnxRuntime()
 {
@@ -146,6 +158,7 @@ AboutInfo makeAboutInfo(std::string_view version, bool withAsio)
         info.components.push_back(make());
     if (withAsio)
         info.components.push_back(asioSdk());
+    info.components.push_back(vst3Sdk());
     info.components.push_back(onnxRuntime());
     info.components.push_back(basicPitch());
     info.components.push_back(verovio());

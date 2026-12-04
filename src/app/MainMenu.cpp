@@ -32,6 +32,7 @@ constexpr juce::CommandID transportCompare = 0x1205;
 constexpr juce::CommandID audioSettings = 0x2001;
 constexpr juce::CommandID audioTestTone = 0x2002;
 constexpr juce::CommandID audioLatency = 0x2003;
+constexpr juce::CommandID audioPlugins = 0x2004;
 constexpr juce::CommandID notesTranscribe = 0x3001;
 constexpr juce::CommandID notesCancel = 0x3002;
 constexpr juce::CommandID notesDetectGrid = 0x3003;
@@ -169,6 +170,12 @@ constexpr std::array kCommands{
         i18n::marked("Audio"),
         0,
         0},
+    CommandSpec{command::audioPlugins,
+                i18n::marked("Plugins..."),
+                i18n::marked("Search for VST3 plugins for the effect chains and list the known ones"),
+                i18n::marked("Audio"),
+                0,
+                0},
     CommandSpec{command::notesTranscribe,
                 i18n::marked("Detect notes"),
                 i18n::marked("Detect the notes of the active take of every voice again"),
@@ -230,7 +237,7 @@ std::vector<juce::CommandID> menuCommands(int menuIndex)
                 command::transportClick,
                 command::transportCompare};
     case 3:
-        return {command::audioSettings, command::audioLatency, command::audioTestTone};
+        return {command::audioSettings, command::audioLatency, command::audioPlugins, command::audioTestTone};
     case 4:
         return {
             command::notesTranscribe, command::notesCancel, command::notesTapBeat, command::notesDetectGrid};
@@ -401,6 +408,7 @@ MainMenu::ActionTable MainMenu::actions() const
         {command::transportCompare, &transport_.toggleTranscription},
         {command::audioLatency, &audio_.showLatency},
         {command::audioSettings, &audio_.showSettings},
+        {command::audioPlugins, &audio_.showPlugins},
         {command::audioTestTone, &audio_.toggleTestTone},
         {command::notesTranscribe, &notes_.transcribe},
         {command::notesCancel, &notes_.cancel},

@@ -60,6 +60,7 @@ add_executable(snotes_tests
     ui/AudioStatusTest.cpp
     ui/BeatTapperTest.cpp
     ui/DocumentControllerTest.cpp
+    ui/EffectChainTextTest.cpp
     ui/EffectRackTest.cpp
     ui/GridCorrectionTest.cpp
     ui/LatencyCalibrationTest.cpp

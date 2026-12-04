@@ -32,11 +32,15 @@ constexpr bool kWithAsio = true;
 constexpr bool kWithAsio = false;
 #endif
 
+juce::File settingsFolder()
+{
+    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+        .getChildFile("ScratchNotes");
+}
+
 std::filesystem::path settingsFile(const char* name)
 {
-    const auto file = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                          .getChildFile("ScratchNotes")
-                          .getChildFile(name);
+    const auto file = settingsFolder().getChildFile(name);
     const std::string utf8 = file.getFullPathName().toStdString();
     // JUCE strings are UTF-8; std::filesystem only treats char8_t input as UTF-8 on every platform.
     return {std::u8string{utf8.begin(), utf8.end()}};
@@ -98,13 +102,25 @@ AppComposition::AppComposition(theme::LookAndFeel& lookAndFeel, std::function<vo
               theme::refreshWindows();
           }),
       project_(model::ProjectFactory::createDefault({})),
+      pluginSettings_(fileSystem_, settingsFile("plugins.xml")), pluginHost_(pluginSettings_,
+                                                                             settingsFolder(),
+                                                                             [this]
+                                                                             {
+                                                                                 // A new search may have
+                                                                                 // found plugins the project
+                                                                                 // misses.
+                                                                                 effectRack_.retryMissing();
+                                                                                 snapshotPublisher_.publish();
+                                                                             }),
+      effectRack_(project_, undoManager_, pluginHost_, idGenerator_, [this] { return deviceSampleRate(); }),
       takeAudio_(takeLoader_, [this] { return document_.currentFolder(); }),
       scoreSounds_(fileSystem_, [this] { return document_.currentFolder(); }),
       snapshotPublisher_(
           project_,
           snapshots_,
           [this](const std::string& file) { return takeAudio_.audio(file); },
-          [this] { return scoreSounds_.voices(project_); }),
+          [this] { return scoreSounds_.voices(project_); },
+          [this](const model::Voice& voice) { return effectRack_.chain(voice); }),
       projectRepository_(fileSystem_), lastProjectSettings_(fileSystem_, settingsFile("last-project.txt")),
       document_(
           project_,
@@ -185,12 +201,13 @@ AppComposition::AppComposition(theme::LookAndFeel& lookAndFeel, std::function<vo
                                                                       .tone = testTone_,
                                                                       .probe = latencyProbe_}),
       deviceSupervisor_(deviceManager_, deviceSettings_, audioCallback_, kDefaultChannels),
+      effectWindows_(project_, effectRack_, pluginHost_),
       mainMenu_(
           [this] { requestQuit(); },
           {.newProject = [this] { document_.newProject(); },
            .open = [this] { document_.open(); },
-           .save = [this] { document_.save(); },
-           .saveAs = [this] { document_.saveAs(); },
+           .save = [this] { save(); },
+           .saveAs = [this] { saveAs(); },
            .importAudio = [this] { takeImport_.importAsNewVoice(); },
            .exportMidi = [this] { scoreExport_.exportAs(ui::ExportFormat::midi); },
            .exportMusicXml = [this] { scoreExport_.exportAs(ui::ExportFormat::musicXml); }},
@@ -213,7 +230,8 @@ AppComposition::AppComposition(theme::LookAndFeel& lookAndFeel, std::function<vo
           {.showSettings = [this] { showAudioSettings(); },
            .toggleTestTone = [this] { testTone_.setEnabled(!testTone_.isEnabled()); },
            .testToneOn = [this] { return testTone_.isEnabled(); },
-           .showLatency = [this] { showLatency(); }},
+           .showLatency = [this] { showLatency(); },
+           .showPlugins = [this] { effectWindows_.showPluginList(); }},
           {.transcribe = [this] { transcription_.transcribeActiveTakes(); },
            .cancel = [this] { transcription_.cancel(); },
            .detectGridAgain = [this] { gridCorrection_.detectAgain(); },
@@ -267,13 +285,28 @@ std::unique_ptr<juce::Component> AppComposition::createMainComponent()
                          .transport = transportControl_,
                          .meter = inputMeter_,
                          .inputNames = [this] { return inputNames(); },
-                         .projectFolder = [this] { return document_.currentFolder(); }},
+                         .projectFolder = [this] { return document_.currentFolder(); },
+                         .showEffects = [this](const std::string& voiceId)
+                         { effectWindows_.showChain(voiceId); }},
         [this] { addVoice(); });
 }
 
 void AppComposition::requestQuit()
 {
+    effectRack_.storeStates();
     document_.requestClose(quit_);
+}
+
+void AppComposition::save()
+{
+    effectRack_.storeStates();
+    document_.save();
+}
+
+void AppComposition::saveAs()
+{
+    effectRack_.storeStates();
+    document_.saveAs();
 }
 
 void AppComposition::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
@@ -285,6 +318,8 @@ void AppComposition::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
 void AppComposition::timerCallback()
 {
     recording_.watchDevice(deviceSupervisor_.isRunning());
+    effectRack_.poll();
+    effectWindows_.poll();
     document_.poll();
 }
 

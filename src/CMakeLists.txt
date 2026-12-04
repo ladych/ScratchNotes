@@ -63,6 +63,7 @@ add_library(snotes_core STATIC
     ui/AudioStatus.cpp
     ui/BeatTapper.cpp
     ui/DocumentController.cpp
+    ui/EffectChainText.cpp
     ui/EffectRack.cpp
     ui/GridCorrection.cpp
     ui/LatencyCalibration.cpp
@@ -99,7 +100,9 @@ set(SNOTES_APP_SOURCES
     app/AppComposition.cpp
     app/AudioDeviceSupervisor.cpp
     app/Dialogs.cpp
+    app/EffectWindows.cpp
     app/JuceDocumentView.cpp
+    app/JucePluginHost.cpp
     app/JuceTakeAudioLoader.cpp
     app/LatencyDialog.cpp
     app/MainComponent.cpp
