@@ -1,7 +1,6 @@
 #include "engine/PlaybackMixer.h"
 
 #include <algorithm>
-#include <cstddef>
 
 namespace snotes::engine
 {
@@ -95,36 +94,49 @@ void PlaybackMixer::renderEffectVoice(const ProjectSnapshot& snapshot,
 {
     EffectChain& chain = *voice.effects;
     const bool takePlays = playing && !snapshot.playsTranscription && voice.audible && voice.audio != nullptr;
-    const float* const monitored = monitoredInput(voice, inputs, numInputs);
+    EffectSources sources{
+        .take = takePlays ? voice.audio.get() : nullptr,
+        .takeStart = voice.takeStartSample - voice.takeLatencyOffsetSamples - chain.latencySamples(),
+        .monitored = monitoredInput(voice, inputs, numInputs),
+        .gain = voice.gain * snapshot.masterGain,
+    };
     // What the chain gives out is heard if the voice is audible, or monitored even while muted, like a
     // monitored input without chain.
-    const bool heard = voice.audible || monitored != nullptr;
-    const float gain = voice.gain * snapshot.masterGain;
-    const std::int64_t takeStart =
-        voice.takeStartSample - voice.takeLatencyOffsetSamples - chain.latencySamples();
+    sources.heard = voice.audible || sources.monitored != nullptr;
     for (int offset = 0; offset < numSamples; offset += kChunk)
+        renderEffectChunk(
+            chain, sources, position, offset, std::min(kChunk, numSamples - offset), outputs, numOutputs);
+}
+
+void PlaybackMixer::renderEffectChunk(EffectChain& chain,
+                                      const EffectSources& sources,
+                                      std::int64_t position,
+                                      int offset,
+                                      int count,
+                                      float* const* outputs,
+                                      int numOutputs) noexcept
+{
+    float* const left = scratch_.data();
+    float* const right = right_.data();
+    if (sources.take != nullptr)
+        sources.take->read(position + offset - sources.takeStart, count, left);
+    else
+        std::fill_n(left, count, 0.0F);
+    if (sources.monitored != nullptr)
+        for (int sample = 0; sample < count; ++sample)
+            left[sample] += sources.monitored[offset + sample];
+    std::copy_n(left, count, right);
+    chain.process(left, right, count);
+    if (!sources.heard)
+        return;
+    for (int channel = 0; channel < numOutputs; ++channel)
     {
-        const int count = std::min(kChunk, numSamples - offset);
-        if (takePlays)
-            voice.audio->read(position + offset - takeStart, count, scratch_.data());
-        else
-            std::fill_n(scratch_.begin(), count, 0.0F);
-        if (monitored != nullptr)
-            for (int sample = 0; sample < count; ++sample)
-                scratch_[static_cast<std::size_t>(sample)] += monitored[offset + sample];
-        std::copy_n(scratch_.begin(), count, right_.begin());
-        chain.process(scratch_.data(), right_.data(), count);
-        if (!heard)
+        float* const output = outputs[channel];
+        if (output == nullptr)
             continue;
-        for (int channel = 0; channel < numOutputs; ++channel)
-        {
-            float* const output = outputs[channel];
-            if (output == nullptr)
-                continue;
-            const auto& source = channel % 2 == 0 ? scratch_ : right_;
-            for (int sample = 0; sample < count; ++sample)
-                output[offset + sample] += gain * source[static_cast<std::size_t>(sample)];
-        }
+        const float* const source = channel % 2 == 0 ? left : right;
+        for (int sample = 0; sample < count; ++sample)
+            output[offset + sample] += sources.gain * source[sample];
     }
 }
 

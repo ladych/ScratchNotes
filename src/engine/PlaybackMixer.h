@@ -50,6 +50,19 @@ public:
                        int numSamples) noexcept;
 
 private:
+    /// What runs into the chain of one voice in one block.
+    struct EffectSources
+    {
+        /// Null while the take does not play.
+        const TakeAudio* take = nullptr;
+        /// Song sample at which the take is read from its start, ahead by the chain's latency.
+        std::int64_t takeStart = 0;
+        /// The DI input while the processed signal is monitored, else null.
+        const float* monitored = nullptr;
+        float gain = 1.0F;
+        bool heard = false;
+    };
+
     [[nodiscard]] static bool hasChain(const VoiceSnapshot& voice) noexcept;
     [[nodiscard]] static const float*
     monitoredInput(const VoiceSnapshot& voice, const float* const* inputs, int numInputs) noexcept;
@@ -62,6 +75,13 @@ private:
                            float* const* outputs,
                            int numOutputs,
                            int numSamples) noexcept;
+    void renderEffectChunk(EffectChain& chain,
+                           const EffectSources& sources,
+                           std::int64_t position,
+                           int offset,
+                           int count,
+                           float* const* outputs,
+                           int numOutputs) noexcept;
     static void add(const float* source,
                     float gain,
                     float* const* outputs,

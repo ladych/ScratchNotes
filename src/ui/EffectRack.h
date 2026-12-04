@@ -82,7 +82,8 @@ private:
     /// Loads the plugin of the effect unless it is loaded or known to be missing.
     std::shared_ptr<PluginInstance> load(const model::Effect& effect);
     std::shared_ptr<PluginInstance> create(const std::string& pluginId, const std::string& state);
-    static void store(model::Effect& effect, const PluginInstance& instance);
+    static void store(model::Effect& effect, PluginInstance& instance);
+    static void storeIfChanged(model::Effect& effect, PluginInstance& instance);
     /// Runs `action` for every effect in the project whose plugin is loaded.
     void forEachLoaded(const std::function<void(model::Effect&, PluginInstance&)>& action);
     /// Frees the plugins of effects no longer in the project.

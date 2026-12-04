@@ -120,17 +120,12 @@ std::shared_ptr<PluginInstance> EffectRack::instance(const std::string& effectId
 
 void EffectRack::poll()
 {
-    forEachLoaded(
-        [this](model::Effect& effect, PluginInstance& instance)
-        {
-            if (instance.takeChanged())
-                store(effect, instance);
-        });
+    forEachLoaded(&storeIfChanged);
 }
 
 void EffectRack::storeStates()
 {
-    forEachLoaded([this](model::Effect& effect, PluginInstance& instance) { store(effect, instance); });
+    forEachLoaded(&store);
 }
 
 void EffectRack::retryMissing()
@@ -185,11 +180,17 @@ std::shared_ptr<PluginInstance> EffectRack::create(const std::string& pluginId, 
     return instance;
 }
 
-void EffectRack::store(model::Effect& effect, const PluginInstance& instance)
+void EffectRack::store(model::Effect& effect, PluginInstance& instance)
 {
     const auto state = instance.state();
     if (state != effect.state())
         effect.setState(state);
+}
+
+void EffectRack::storeIfChanged(model::Effect& effect, PluginInstance& instance)
+{
+    if (instance.takeChanged())
+        store(effect, instance);
 }
 
 void EffectRack::forEachLoaded(const std::function<void(model::Effect&, PluginInstance&)>& action)

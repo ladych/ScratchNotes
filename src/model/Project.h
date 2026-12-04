@@ -73,7 +73,7 @@ public:
 struct EffectData
 {
     std::string id;
-    /// Identifies the plugin on every computer, e.g. "VST3-Amp-1a2b3c4d-5e6f7a8b" (ui::IPluginHost).
+    /// Identifies the plugin on every computer, e.g. "VST3-1a2b3c4d-Amp" (ui::IPluginHost).
     std::string pluginId;
     /// Shown while the plugin is missing, too.
     std::string name;
