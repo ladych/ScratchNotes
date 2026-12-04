@@ -37,7 +37,7 @@ class EffectWindows::Window final : public juce::DocumentWindow
 public:
     Window(const juce::String& title,
            juce::Component* content,
-           bool resizable,
+           bool canResize,
            std::function<void()> onClose,
            std::shared_ptr<ui::PluginInstance> plugin = nullptr)
         : DocumentWindow(title,
@@ -48,7 +48,7 @@ public:
     {
         setUsingNativeTitleBar(true);
         setContentOwned(content, true);
-        setResizable(resizable, false);
+        setResizable(canResize, false);
         centreWithSize(getWidth(), getHeight());
         setVisible(true);
     }
