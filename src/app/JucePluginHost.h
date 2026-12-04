@@ -71,7 +71,8 @@ public:
     [[nodiscard]] std::shared_ptr<ui::PluginInstance>
     create(const std::string& pluginId, double sampleRate, int maxBlockSize) override;
 
-    /// The search dialog (juce::PluginListComponent); a plugin that crashes the search is skipped next time.
+    /// The search dialog (juce::PluginListComponent). Every plugin is checked in a helper process
+    /// (PluginScanWorker): one that crashes is listed as failed and the search goes on.
     [[nodiscard]] std::unique_ptr<juce::Component> createPluginList();
 
 private:

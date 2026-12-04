@@ -107,6 +107,7 @@ set(SNOTES_APP_SOURCES
     app/LatencyDialog.cpp
     app/MainComponent.cpp
     app/MainMenu.cpp
+    app/PluginScanWorker.cpp
     app/ScoreView.cpp
     app/TrackView.cpp
     app/TranscriptionThread.cpp

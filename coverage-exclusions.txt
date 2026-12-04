@@ -41,3 +41,5 @@ src/app/JucePluginHost.h        # loads VST3 plugins with JUCE for ui::EffectRac
 src/app/JucePluginHost.cpp      # loads VST3 plugins with JUCE for ui::EffectRack, no logic
 src/app/EffectWindows.h         # JUCE windows of the effect chains and plugin editors; edits via ui::EffectRack, texts from ui/EffectChainText
 src/app/EffectWindows.cpp       # JUCE windows of the effect chains and plugin editors; edits via ui::EffectRack, texts from ui/EffectChainText
+src/app/PluginScanWorker.h      # JUCE helper process of the plugin search (ChildProcessWorker/Coordinator), no logic
+src/app/PluginScanWorker.cpp    # JUCE helper process of the plugin search (ChildProcessWorker/Coordinator), no logic

@@ -1,5 +1,7 @@
 #include "app/JucePluginHost.h"
 
+#include "app/PluginScanWorker.h"
+
 #include <algorithm>
 #include <utility>
 
@@ -130,6 +132,8 @@ JucePluginHost::JucePluginHost(io::SettingsStore& knownPlugins,
     if (const auto saved = store_.load())
         if (const auto xml = juce::parseXML(juce::String::fromUTF8(saved->c_str())))
             known_.recreateFromXml(*xml);
+    // Each plugin is checked in a helper process, so one that crashes does not take the program down.
+    known_.setCustomScanner(makeOutOfProcessScanner());
     known_.addChangeListener(this);
 }
 
