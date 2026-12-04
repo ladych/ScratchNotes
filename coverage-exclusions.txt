@@ -37,3 +37,7 @@ src/app/TranscriptionThread.cpp # juce::Thread running transcription::transcribe
 src/cli/TranscribeMain.cpp      # main of scratchnotes-transcribe: reads WAV files with JUCE and writes the results, logic in transcription/
 src/app/ScoreView.h             # JUCE score view: draws the pages of ui::scorePages
 src/app/ScoreView.cpp           # JUCE score view: draws the pages of ui::scorePages
+src/app/JucePluginHost.h        # loads VST3 plugins with JUCE for ui::EffectRack, no logic
+src/app/JucePluginHost.cpp      # loads VST3 plugins with JUCE for ui::EffectRack, no logic
+src/app/EffectWindows.h         # JUCE windows of the effect chains and plugin editors; edits via ui::EffectRack, texts from ui/EffectChainText
+src/app/EffectWindows.cpp       # JUCE windows of the effect chains and plugin editors; edits via ui::EffectRack, texts from ui/EffectChainText

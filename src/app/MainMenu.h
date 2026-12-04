@@ -57,6 +57,8 @@ struct AudioMenuActions
     std::function<void()> toggleTestTone;
     std::function<bool()> testToneOn;
     std::function<void()> showLatency;
+    /// Searches for VST3 plugins and lists the known ones (F-FX-04).
+    std::function<void()> showPlugins;
 };
 
 /// Actions of the menu "Hilfe", with the submenus "Sprache" and "Farbschema".
@@ -111,7 +113,7 @@ public:
     bool perform(const InvocationInfo& info) override;
 
 private:
-    using ActionTable = std::array<std::pair<juce::CommandID, const std::function<void()>*>, 24>;
+    using ActionTable = std::array<std::pair<juce::CommandID, const std::function<void()>*>, 25>;
 
     [[nodiscard]] std::function<void()> actionFor(juce::CommandID commandID) const;
     /// Every command with its action.

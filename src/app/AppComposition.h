@@ -2,7 +2,9 @@
 
 #include "app/AudioCallback.h"
 #include "app/AudioDeviceSupervisor.h"
+#include "app/EffectWindows.h"
 #include "app/JuceDocumentView.h"
+#include "app/JucePluginHost.h"
 #include "app/JuceTakeAudioLoader.h"
 #include "app/MainMenu.h"
 #include "app/Theme.h"
@@ -21,6 +23,7 @@
 #include "model/UuidGenerator.h"
 #include "ui/BeatTapper.h"
 #include "ui/DocumentController.h"
+#include "ui/EffectRack.h"
 #include "ui/GridCorrection.h"
 #include "ui/LatencyCalibration.h"
 #include "ui/LatencyCompensation.h"
@@ -77,7 +80,8 @@ private:
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
     /// The operating system switched between light and dark mode.
     void darkModeSettingChanged() override { themeSetting_.systemChanged(); }
-    /// Once a second: the recovery file (F-AU-06) and a recording on a failed device (F-AO-04).
+    /// Once a second: the recovery file (F-AU-06), a recording on a failed device (F-AO-04) and the plugin
+    /// states (F-FX-06).
     void timerCallback() override;
     /// Saves the language of "Hilfe > Sprache"; it shows after a restart.
     void chooseLanguage(const std::string& setting);
@@ -86,6 +90,9 @@ private:
     [[nodiscard]] ui::AudioDeviceInfo deviceInfo();
     [[nodiscard]] double deviceSampleRate();
     void addVoice();
+    /// Stores the plugin states in the project, then saves it (F-FX-06).
+    void save();
+    void saveAs();
     [[nodiscard]] std::vector<std::string> inputNames();
 
     std::function<void()> quit_;
@@ -99,6 +106,11 @@ private:
     // Project (AP1): one tree for the whole run; new and opened projects are copied into it.
     juce::UndoManager undoManager_;
     juce::ValueTree project_;
+    // Effect chains (AP12): the plugins outlive the snapshots that play them.
+    io::SettingsStore pluginSettings_;
+    JucePluginHost pluginHost_;
+    model::UuidGenerator idGenerator_;
+    ui::EffectRack effectRack_;
     model::ProjectSnapshotExchange snapshots_;
     // Playback (AP3): the snapshots carry the takes, read once and shared while they play.
     JuceTakeAudioLoader takeLoader_;
@@ -106,7 +118,6 @@ private:
     // Playing the transcription to compare (AP9): the notes of the score's MIDI file.
     ui::ScoreSounds scoreSounds_;
     model::SnapshotPublisher snapshotPublisher_;
-    model::UuidGenerator idGenerator_;
     io::ProjectRepository projectRepository_;
     io::SettingsStore lastProjectSettings_;
     JuceDocumentView documentView_;
@@ -140,6 +151,8 @@ private:
     AudioCallback audioCallback_;
     juce::AudioDeviceManager deviceManager_;
     AudioDeviceSupervisor deviceSupervisor_;
+    // Windows of the effect chains and plugin editors: closed before the plugins are freed.
+    EffectWindows effectWindows_;
     MainMenu mainMenu_;
     juce::Component* dialogParent_ = nullptr;
 };
