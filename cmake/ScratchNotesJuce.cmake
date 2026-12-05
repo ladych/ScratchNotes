@@ -45,6 +45,27 @@ if(SNOTES_BUILD_APP)
     target_compile_definitions(snotes_juce PUBLIC JUCE_PLUGINHOST_VST3=1)
 endif()
 
+# VST2 plugin host (issue #47). By default from FST (external/fst), a reverse-engineered VST2 header under
+# GPLv3+, which is compatible with our AGPLv3; cmake/vst2-fst adapts it to the SDK include paths JUCE expects.
+# SNOTES_VST2_SDK_DIR uses the Steinberg VST2 SDK instead (folder holding pluginterfaces/vst2.x/aeffect.h).
+# Its licence is not compatible with the AGPLv3: such a build is for personal use only, do not pass it on.
+option(SNOTES_VST2 "Host VST2 plugins (FST header, or the SDK in SNOTES_VST2_SDK_DIR)" ON)
+set(SNOTES_VST2_SDK_DIR "" CACHE PATH "Steinberg VST2 SDK (pluginterfaces/vst2.x/aeffect.h); empty uses FST")
+if(SNOTES_BUILD_APP AND SNOTES_VST2)
+    if(SNOTES_VST2_SDK_DIR)
+        if(NOT EXISTS "${SNOTES_VST2_SDK_DIR}/pluginterfaces/vst2.x/aeffect.h")
+            message(FATAL_ERROR "SNOTES_VST2_SDK_DIR=${SNOTES_VST2_SDK_DIR} has no pluginterfaces/vst2.x/aeffect.h")
+        endif()
+        message(WARNING "VST2 host built with the Steinberg SDK in ${SNOTES_VST2_SDK_DIR}. Its licence is not "
+                        "compatible with the AGPLv3: this build is for personal use only, do not pass it on.")
+        target_include_directories(snotes_juce SYSTEM PUBLIC "${SNOTES_VST2_SDK_DIR}")
+    else()
+        target_include_directories(snotes_juce SYSTEM PUBLIC
+            "${PROJECT_SOURCE_DIR}/cmake/vst2-fst" "${PROJECT_SOURCE_DIR}/external/fst")
+    endif()
+    target_compile_definitions(snotes_juce PUBLIC JUCE_PLUGINHOST_VST=1)
+endif()
+
 # ASIO (F-AO-03): Steinberg publishes the ASIO SDK under GPLv3 since October 2025, which is compatible
 # with our AGPLv3 (section 13). The build downloads the pinned release from Steinberg instead of keeping a
 # copy in the repository; SNOTES_ASIO_SDK_DIR uses a local copy instead (e.g. for offline builds).

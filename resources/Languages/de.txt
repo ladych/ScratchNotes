@@ -254,7 +254,7 @@ countries: de at ch li lu be
 
 # Effektkette und Plugins
 "Plugins..." = "Plugins …"
-"Search for VST3 plugins for the effect chains and list the known ones" = "VST3-Plugins für die Effektketten suchen und die bekannten auflisten"
+"Search for audio plugins (VST3, VST2 if built in) for the effect chains and list the known ones" = "Audio-Plugins (VST3, VST2 falls eingebaut) für die Effektketten suchen und die bekannten auflisten"
 "Plugins" = "Plugins"
 "Effect chain: plugins that make the processed signal from the DI" = "Effektkette: Plugins, die aus dem DI das bearbeitete Signal machen"
 "Effects · %1" = "Effekte · %1"
@@ -270,6 +270,7 @@ countries: de at ch li lu be
 "Remove effect" = "Effekt entfernen"
 "\"%1\" could not be loaded." = "„%1“ konnte nicht geladen werden."
 "Loads VST3 plugins for the effect chains" = "Lädt VST3-Plugins für die Effektketten"
+"Loads VST2 plugins for the effect chains" = "Lädt VST2-Plugins für die Effektketten"
 
 # JUCE
 # Texte von JUCE selbst (Audio/MIDI-Einstellungen, Dateiauswahl), nicht im Code von Scratch Notes.

@@ -172,7 +172,8 @@ constexpr std::array kCommands{
         0},
     CommandSpec{command::audioPlugins,
                 i18n::marked("Plugins..."),
-                i18n::marked("Search for VST3 plugins for the effect chains and list the known ones"),
+                i18n::marked("Search for audio plugins (VST3, VST2 if built in) for the effect chains and "
+                             "list the known ones"),
                 i18n::marked("Audio"),
                 0,
                 0},

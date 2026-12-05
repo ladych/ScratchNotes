@@ -103,6 +103,18 @@ ThirdPartyComponent vst3Sdk()
             .notice = "VST is a trademark of Steinberg Media Technologies GmbH."};
 }
 
+/// Hosts VST2 plugins without the Steinberg VST2 SDK (F-FX-07, external/fst).
+ThirdPartyComponent fst()
+{
+    return {.name = "FST (Free Studio Technology)",
+            .author = "IOhannes m zmölnig, IEM",
+            .usage = i18n::tr("Loads VST2 plugins for the effect chains"),
+            .license = "GNU General Public License v3.0 or later",
+            .website = {"git.iem.at/zmoelnig/FST", "https://git.iem.at/zmoelnig/FST"},
+            .licenseText = {"GPLv3", "https://www.gnu.org/licenses/gpl-3.0.html"},
+            .notice = "VST is a trademark of Steinberg Media Technologies GmbH."};
+}
+
 /// Runs the neural network of the note detection (F-TX-02).
 ThirdPartyComponent onnxRuntime()
 {
@@ -159,6 +171,7 @@ AboutInfo makeAboutInfo(std::string_view version, bool withAsio)
     if (withAsio)
         info.components.push_back(asioSdk());
     info.components.push_back(vst3Sdk());
+    info.components.push_back(fst());
     info.components.push_back(onnxRuntime());
     info.components.push_back(basicPitch());
     info.components.push_back(verovio());
