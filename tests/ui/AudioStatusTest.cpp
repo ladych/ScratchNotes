@@ -119,5 +119,67 @@ TEST(AudioStatusTest, FAO03_NamesTheDeviceAFallbackReplaces)
               0U);
 }
 
+AudioDeviceInfo busyUr44c()
+{
+    AudioDeviceInfo info;
+    info.failedType = "ALSA";
+    info.failedDevice = "Steinberg UR44C, USB Audio; Direct hardware device without any conversions";
+    info.failure = "no channels";
+    return info;
+}
+
+TEST(AudioStatusTest, FAO03_AlsaReportsABusyDeviceAsNoChannels)
+{
+    EXPECT_TRUE(isDeviceBusy("ALSA", "no channels"));
+    EXPECT_TRUE(isDeviceBusy("ALSA HW", "no channels"));
+    EXPECT_TRUE(isDeviceBusy("ALSA", "The device \"hw:1\" is busy (another application is using it)."));
+    EXPECT_FALSE(isDeviceBusy("JACK", "no channels"));
+    EXPECT_FALSE(isDeviceBusy("ALSA", "device didn't start"));
+}
+
+TEST(AudioStatusTest, FAO03_NamesTheBusyChosenDeviceWhenNoneIsOpen)
+{
+    auto info = busyUr44c();
+    info.stalled = true;
+    EXPECT_EQ(audioStatusText(info),
+              "Kein Audio-Gerät geöffnet: Steinberg UR44C, USB Audio ist belegt, ein anderes Programm (z. B. "
+              "eine DAW) benutzt es. Neuer Versuch alle paar Sekunden");
+}
+
+TEST(AudioStatusTest, FAO03_NamesTheDriversErrorForOtherFailures)
+{
+    auto info = busyUr44c();
+    info.failure = "device didn't start";
+    EXPECT_EQ(audioStatusText(info),
+              "Kein Audio-Gerät geöffnet: Steinberg UR44C, USB Audio ließ sich nicht öffnen (device didn't "
+              "start). Neuer Versuch alle paar Sekunden");
+}
+
+TEST(AudioStatusTest, FAO03_SaysWhenTheChosenDeviceIsNotConnected)
+{
+    auto info = busyUr44c();
+    info.failure =
+        "No such device: Steinberg UR44C, USB Audio; Direct hardware device without any conversions";
+    EXPECT_EQ(
+        audioStatusText(info),
+        "Kein Audio-Gerät geöffnet: Steinberg UR44C, USB Audio ist nicht angeschlossen. Neuer Versuch alle "
+        "paar Sekunden");
+}
+
+TEST(AudioStatusTest, FAO03_NamesTheBusyDeviceAFallbackReplaces)
+{
+    auto info = jack128();
+    info.replacedDevice = "ALSA: Steinberg UR44C, USB Audio; Direct hardware device without any conversions";
+    const auto busy = busyUr44c();
+    info.failedType = busy.failedType;
+    info.failedDevice = busy.failedDevice;
+    info.failure = busy.failure;
+    EXPECT_EQ(
+        audioStatusText(info).rfind("Steinberg UR44C, USB Audio ist belegt, ein anderes Programm (z. B. eine "
+                                    "DAW) benutzt es | JACK | system | ",
+                                    0),
+        0U);
+}
+
 } // namespace
 } // namespace snotes::ui

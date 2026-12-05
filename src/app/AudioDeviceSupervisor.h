@@ -8,6 +8,7 @@
 
 #include <juce_audio_devices/juce_audio_devices.h>
 
+#include <string>
 #include <vector>
 
 namespace snotes::app
@@ -53,6 +54,8 @@ private:
     void timerCallback() override;
     void reopen();
     void openFallback(const juce::String& failedType);
+    /// Remembers why the chosen device did not open, for the status line; forgets it once it opens.
+    void noteAttempt(const juce::XmlElement& setup, const juce::String& error);
     [[nodiscard]] std::unique_ptr<juce::XmlElement> chosenSetup() const;
     [[nodiscard]] bool isOnChosenDevice(const juce::XmlElement& setup) const;
     [[nodiscard]] std::vector<audio::DriverDevices> drivers();
@@ -62,6 +65,9 @@ private:
     const AudioCallback& audioCallback_;
     ChannelCounts channels_;
     audio::DeviceRecovery recovery_;
+    std::string failedType_;
+    std::string failedDevice_;
+    std::string failure_;
 };
 
 /// The open device as the status line and the latency compensation see it (Q-01, Q-02).

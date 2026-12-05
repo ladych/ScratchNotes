@@ -47,7 +47,31 @@ std::string channelText(const AudioDeviceInfo& info)
     return i18n::tr("%1 inputs", std::to_string(info.inputChannels)) + ", " + outputs;
 }
 
+/// ALSA's device names carry a description after the first ';', e.g. "UR44C, USB Audio; Direct hardware
+/// device without any conversions".
+std::string shortName(const std::string& device)
+{
+    return device.substr(0, device.find(';'));
+}
+
+std::string failureText(const AudioDeviceInfo& info)
+{
+    const auto device = shortName(info.failedDevice);
+    if (isDeviceBusy(info.failedType, info.failure))
+        return i18n::tr("%1 is busy, another program (e.g. a DAW) is using it", device);
+    // JUCE's text when the driver no longer lists the device, e.g. unplugged.
+    if (info.failure.starts_with("No such device"))
+        return i18n::tr("%1 is not connected", device);
+    return i18n::tr("%1 could not be opened (%2)", device, info.failure);
+}
+
 } // namespace
+
+bool isDeviceBusy(const std::string& driverType, const std::string& error)
+{
+    return error.find("busy") != std::string::npos ||
+           (driverType.starts_with("ALSA") && error == "no channels");
+}
 
 double inputLatencyMs(const AudioDeviceInfo& info)
 {
@@ -70,10 +94,17 @@ std::string audioStatusText(const AudioDeviceInfo& info)
     if (info.stalled)
         warning = i18n::tr("Audio device not responding, retrying | ");
     if (!info.open || info.sampleRate <= 0.0)
+    {
+        if (!info.failedDevice.empty())
+            // Without a fallback the chosen device is tried again every few seconds (audio::DeviceRecovery).
+            return i18n::tr("No audio device open: %1. Trying again every few seconds", failureText(info));
         return warning + i18n::tr("No audio device open");
+    }
     std::string replaced;
     if (!info.replacedDevice.empty())
         replaced = i18n::tr("Replacing %1 | ", info.replacedDevice);
+    if (!info.failedDevice.empty())
+        replaced = failureText(info) + " | ";
     std::string xruns;
     if (info.xruns >= 0)
         xruns = i18n::tr(" | XRuns: %1", std::to_string(info.xruns));
