@@ -20,7 +20,15 @@ struct AudioDeviceInfo
     int xruns = -1;       ///< dropouts since the device opened, -1 if the driver does not count them (Q-03)
     bool stalled = false; ///< the device gives no audio, a reopen is under way (Q-09)
     std::string replacedDevice; ///< "type: device" the open fallback stands in for, empty if none (F-AO-03)
+    /// The chosen device that could not be opened at the last attempt, empty if it opened (F-AO-03).
+    std::string failedType;
+    std::string failedDevice;
+    std::string failure; ///< the driver's error text for failedDevice
 };
+
+/// True if the driver's error says another program holds the device. ALSA hands a device to one program
+/// only; JUCE then reads no channels from it and reports "no channels" instead of "busy".
+[[nodiscard]] bool isDeviceBusy(const std::string& driverType, const std::string& error);
 
 /// Input latency in ms: the driver's value, or one buffer if the driver reports none.
 [[nodiscard]] double inputLatencyMs(const AudioDeviceInfo& info);
@@ -31,7 +39,8 @@ struct AudioDeviceInfo
 [[nodiscard]] double roundTripLatencyMs(const AudioDeviceInfo& info);
 /// Status line, e.g. "JACK | system | 48000 Hz | Buffer 128 (2,7 ms) | Roundtrip 8,0 ms (Eingang 2,7 ms,
 /// Ausgang 5,3 ms) | 4 Eingänge, 2 Ausgänge | XRuns: 0", marked when the round trip is above the 10 ms of
-/// Q-01, with a warning in front while the device hangs or a fallback replaces the chosen device.
+/// Q-01, with a warning in front while the device hangs or a fallback replaces the chosen device. Without an
+/// open device it names the chosen device and why it could not be opened, e.g. another program holds it.
 [[nodiscard]] std::string audioStatusText(const AudioDeviceInfo& info);
 
 } // namespace snotes::ui

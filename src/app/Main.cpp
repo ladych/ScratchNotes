@@ -57,6 +57,14 @@ public:
             scanWorker_ = std::move(worker);
             return;
         }
+        if (commandLine.contains(kPluginScanWorkerId))
+        {
+            // A helper process without its coordinator (it timed out or quit) must not become a second
+            // program: the single-instance lock does not apply to it, and it would take the audio device.
+            juce::Logger::writeToLog("Plugin scan helper without connection, quitting");
+            quit();
+            return;
+        }
         juce::LookAndFeel::setDefaultLookAndFeel(&lookAndFeel_);
         composition_ = std::make_unique<AppComposition>(lookAndFeel_, [] { quit(); });
         mainWindow_ = std::make_unique<MainWindow>(

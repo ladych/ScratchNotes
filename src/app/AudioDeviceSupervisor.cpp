@@ -34,6 +34,7 @@ void AudioDeviceSupervisor::open()
     {
         // No JUCE default on failure: it would stay with the failed type, e.g. another ASIO driver.
         const auto error = deviceManager_.initialise(channels_.inputs, channels_.outputs, saved.get(), false);
+        noteAttempt(*saved, error);
         if (deviceManager_.getCurrentAudioDevice() == nullptr)
         {
             juce::Logger::writeToLog("Saved audio device could not be opened: " + error);
@@ -62,10 +63,20 @@ bool AudioDeviceSupervisor::isRunning() const
 void AudioDeviceSupervisor::describe(ui::AudioDeviceInfo& info) const
 {
     info.stalled = recovery_.stalled();
+    const auto chosen = chosenSetup();
+    // Only while the failed device is still the chosen one and not open, e.g. not after the user chose
+    // another device in the audio settings.
+    if (chosen == nullptr ||
+        (chosen->getStringAttribute("audioOutputDeviceName").toStdString() == failedDevice_ &&
+         !isOnChosenDevice(*chosen)))
+    {
+        info.failedType = failedType_;
+        info.failedDevice = failedDevice_;
+        info.failure = failure_;
+    }
     if (auto* device = deviceManager_.getCurrentAudioDevice())
     {
         info.xruns = device->getXRunCount();
-        const auto chosen = chosenSetup();
         if (chosen != nullptr && !isOnChosenDevice(*chosen))
             info.replacedDevice = (chosen->getStringAttribute("deviceType") + ": " +
                                    chosen->getStringAttribute("audioOutputDeviceName"))
@@ -101,7 +112,8 @@ void AudioDeviceSupervisor::reopen()
     deviceManager_.closeAudioDevice();
     if (chosen != nullptr)
     {
-        deviceManager_.initialise(channels_.inputs, channels_.outputs, chosen.get(), false);
+        noteAttempt(*chosen,
+                    deviceManager_.initialise(channels_.inputs, channels_.outputs, chosen.get(), false));
         if (deviceManager_.getCurrentAudioDevice() == nullptr)
             openFallback(chosen->getStringAttribute("deviceType"));
         return;
@@ -134,6 +146,22 @@ void AudioDeviceSupervisor::openFallback(const juce::String& failedType)
         }
     }
     juce::Logger::writeToLog("No audio device could be opened");
+}
+
+void AudioDeviceSupervisor::noteAttempt(const juce::XmlElement& setup, const juce::String& error)
+{
+    if (deviceManager_.getCurrentAudioDevice() != nullptr)
+    {
+        failedType_.clear();
+        failedDevice_.clear();
+        failure_.clear();
+        return;
+    }
+    failedType_ = setup.getStringAttribute("deviceType").toStdString();
+    failedDevice_ = setup.getStringAttribute("audioOutputDeviceName").toStdString();
+    if (failedDevice_.empty())
+        failedDevice_ = setup.getStringAttribute("audioInputDeviceName").toStdString();
+    failure_ = error.toStdString();
 }
 
 std::unique_ptr<juce::XmlElement> AudioDeviceSupervisor::chosenSetup() const
