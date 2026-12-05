@@ -37,6 +37,8 @@ struct AudioDeviceInfo
 /// Time from the instrument at the input to the sound at the output in ms, as heard while recording an
 /// overdub with software monitoring (Q-01). Measure it with a loopback cable (docs/Latenzmessung.md).
 [[nodiscard]] double roundTripLatencyMs(const AudioDeviceInfo& info);
+/// Why no device is open and what to do, for the dialog at the start (F-AO-03).
+[[nodiscard]] std::string audioProblemText(const AudioDeviceInfo& info);
 /// Status line, e.g. "JACK | system | 48000 Hz | Buffer 128 (2,7 ms) | Roundtrip 8,0 ms (Eingang 2,7 ms,
 /// Ausgang 5,3 ms) | 4 Eingänge, 2 Ausgänge | XRuns: 0", marked when the round trip is above the 10 ms of
 /// Q-01, with a warning in front while the device hangs or a fallback replaces the chosen device. Without an

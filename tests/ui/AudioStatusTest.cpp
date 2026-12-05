@@ -166,6 +166,16 @@ TEST(AudioStatusTest, FAO03_SaysWhenTheChosenDeviceIsNotConnected)
         "paar Sekunden");
 }
 
+TEST(AudioStatusTest, FAO03_DialogTextNamesTheReasonAndWhatToDo)
+{
+    EXPECT_EQ(audioProblemText(busyUr44c())
+                  .rfind("Steinberg UR44C, USB Audio ist belegt, ein anderes Programm (z. "
+                         "B. eine DAW) benutzt es.\n\nWähle in den Audio-Einstellungen",
+                         0),
+              0U);
+    EXPECT_EQ(audioProblemText(AudioDeviceInfo{}).rfind("Es ließ sich kein Audio-Gerät öffnen.\n\n", 0), 0U);
+}
+
 TEST(AudioStatusTest, FAO03_NamesTheBusyDeviceAFallbackReplaces)
 {
     auto info = jack128();

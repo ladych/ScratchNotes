@@ -88,6 +88,16 @@ double roundTripLatencyMs(const AudioDeviceInfo& info)
     return inputLatencyMs(info) + outputLatencyMs(info);
 }
 
+std::string audioProblemText(const AudioDeviceInfo& info)
+{
+    const auto reason =
+        info.failedDevice.empty() ? i18n::tr("No audio device could be opened") : failureText(info);
+    return reason + ".\n\n" +
+           i18n::tr(
+               "Choose another interface or driver (e.g. ALSA or JACK) in the audio settings, or close the "
+               "other program. Until then Scratch Notes tries again every few seconds.");
+}
+
 std::string audioStatusText(const AudioDeviceInfo& info)
 {
     std::string warning;
