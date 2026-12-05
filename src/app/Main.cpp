@@ -1,4 +1,5 @@
 #include "app/AppComposition.h"
+#include "app/PluginScanWorker.h"
 #include "app/Theme.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -43,10 +44,19 @@ class ScratchNotesApplication final : public juce::JUCEApplication
 public:
     const juce::String getApplicationName() override { return JUCE_APPLICATION_NAME_STRING; }
     const juce::String getApplicationVersion() override { return JUCE_APPLICATION_VERSION_STRING; }
-    bool moreThanOneInstanceAllowed() override { return false; }
-
-    void initialise(const juce::String& /*commandLine*/) override
+    /// Only the helper process of the plugin search runs beside the program.
+    bool moreThanOneInstanceAllowed() override
     {
+        return getCommandLineParameters().contains(kPluginScanWorkerId);
+    }
+
+    void initialise(const juce::String& commandLine) override
+    {
+        if (auto worker = std::make_unique<PluginScanWorker>(); worker->start(commandLine))
+        {
+            scanWorker_ = std::move(worker);
+            return;
+        }
         juce::LookAndFeel::setDefaultLookAndFeel(&lookAndFeel_);
         composition_ = std::make_unique<AppComposition>(lookAndFeel_, [] { quit(); });
         mainWindow_ = std::make_unique<MainWindow>(
@@ -58,6 +68,7 @@ public:
 
     void shutdown() override
     {
+        scanWorker_.reset();
         mainWindow_.reset();
         composition_.reset();
         juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
@@ -76,6 +87,7 @@ private:
     theme::LookAndFeel lookAndFeel_;
     std::unique_ptr<AppComposition> composition_;
     std::unique_ptr<MainWindow> mainWindow_;
+    std::unique_ptr<PluginScanWorker> scanWorker_;
 };
 
 } // namespace
