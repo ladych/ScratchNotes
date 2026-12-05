@@ -30,11 +30,12 @@ constexpr std::size_t kLastRank = 2 * kWithoutInputs;
 } // namespace
 
 std::vector<std::string> driverTypesByPreference(const std::vector<DriverDevices>& drivers,
-                                                 std::string_view failedType)
+                                                 std::string_view failedType,
+                                                 bool failedTypeBusy)
 {
     std::vector<const DriverDevices*> playable;
     for (const auto& driver : drivers)
-        if (!driver.outputs.empty())
+        if (!driver.outputs.empty() && !(failedTypeBusy && driver.type == failedType))
             playable.push_back(&driver);
     std::ranges::stable_sort(playable,
                              {},
