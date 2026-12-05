@@ -50,9 +50,9 @@ private:
     std::atomic<bool> changed_{false};
 };
 
-/// Humble object (E-03): finds and loads VST3 plugins with JUCE (F-FX-04). The list of known plugins is kept
-/// in a settings file; a plugin is identified by format, unique id and name, which stay the same on every
-/// computer, unlike its file path.
+/// Humble object (E-03): finds and loads VST3 and VST2 plugins (VST2 through FST unless SNOTES_VST2=OFF) with
+/// JUCE (F-FX-04). The list of known plugins is kept in a settings file; a plugin is identified by format,
+/// unique id and name, which stay the same on every computer, unlike its file path.
 class JucePluginHost final : public ui::IPluginHost, private juce::ChangeListener
 {
 public:

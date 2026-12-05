@@ -127,8 +127,8 @@ JucePluginHost::JucePluginHost(io::SettingsStore& knownPlugins,
     options.folderName = settingsFolder.getFullPathName();
     searchSettings_ = std::make_unique<juce::PropertiesFile>(
         settingsFolder.getChildFile("plugin-search.settings"), options);
-    // The format manager owns the formats it is given.
-    formats_.addFormat(new juce::VST3PluginFormat()); // NOLINT(cppcoreguidelines-owning-memory)
+    // VST3, plus VST2 unless built with SNOTES_VST2=OFF (JUCE_PLUGINHOST_VST).
+    formats_.addDefaultFormats();
     if (const auto saved = store_.load())
         if (const auto xml = juce::parseXML(juce::String::fromUTF8(saved->c_str())))
             known_.recreateFromXml(*xml);

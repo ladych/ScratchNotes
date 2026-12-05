@@ -68,6 +68,15 @@ TEST(AboutInfoTest, Q12_NamesTheVst3SdkOfThePluginHost)
     EXPECT_THAT(vst3->notice, HasSubstr("trademark"));
 }
 
+TEST(AboutInfoTest, Q12_NamesTheFstHeaderOfTheVst2Host)
+{
+    const auto info = makeAboutInfo("1.0", false);
+    const auto* fst = find(info, "FST");
+    ASSERT_NE(fst, nullptr);
+    EXPECT_EQ(fst->licenseText.text, "GPLv3");
+    EXPECT_THAT(fst->usage, HasSubstr("VST2"));
+}
+
 TEST(AboutInfoTest, Q12_EveryComponentHasAuthorLicenseAndWebLinks)
 {
     for (const auto& component : makeAboutInfo("1.0", true).components)

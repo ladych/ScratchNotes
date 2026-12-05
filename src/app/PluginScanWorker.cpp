@@ -140,8 +140,8 @@ private:
 
 PluginScanWorker::PluginScanWorker()
 {
-    // The format manager owns the formats it is given.
-    formats_.addFormat(new juce::VST3PluginFormat()); // NOLINT(cppcoreguidelines-owning-memory)
+    // The same formats as app::JucePluginHost, so every plugin the list asks for can be checked here.
+    formats_.addDefaultFormats();
 }
 
 PluginScanWorker::~PluginScanWorker()
