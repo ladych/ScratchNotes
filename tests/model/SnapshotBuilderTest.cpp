@@ -189,7 +189,8 @@ TEST_F(SnapshotBuilderTest, FFX02_DiChainMakesTheProcessedSoundFromTheDi)
     files.add("audio/t1 bearbeitet.wav");
     addBothSignals();
 
-    const auto& voice = buildWithChains(chain(), nullptr)->voices[0];
+    const auto snapshot = buildWithChains(chain(), nullptr);
+    const auto& voice = snapshot->voices[0];
 
     EXPECT_EQ(voice.di.audio, di);
     EXPECT_EQ(voice.processed.audio, nullptr);
@@ -203,7 +204,8 @@ TEST_F(SnapshotBuilderTest, FFX02_ProcessedChainRunsOnTheProcessedSignal)
     const auto wet = files.add("audio/t1 bearbeitet.wav");
     addBothSignals();
 
-    const auto& voice = buildWithChains(nullptr, chain())->voices[0];
+    const auto snapshot = buildWithChains(nullptr, chain());
+    const auto& voice = snapshot->voices[0];
 
     EXPECT_EQ(voice.di.audio, nullptr);
     EXPECT_EQ(voice.processed.audio, wet);
@@ -217,7 +219,8 @@ TEST_F(SnapshotBuilderTest, FFX02_WithBothChainsBothSignalsAreHeard)
     const auto wet = files.add("audio/t1 bearbeitet.wav");
     addBothSignals();
 
-    const auto& voice = buildWithChains(chain(), chain())->voices[0];
+    const auto snapshot = buildWithChains(chain(), chain());
+    const auto& voice = snapshot->voices[0];
 
     EXPECT_EQ(voice.di.audio, di);
     EXPECT_EQ(voice.processed.audio, wet);
@@ -230,7 +233,8 @@ TEST_F(SnapshotBuilderTest, FFX02_ProcessedChainWithoutProcessedTakePlaysTheDi)
     const auto di = files.add("audio/t1 DI.wav");
     addVoice("v1", 0).addTake({.id = "t1", .diFile = "audio/t1 DI.wav"});
 
-    const auto& voice = buildWithChains(nullptr, chain())->voices[0];
+    const auto snapshot = buildWithChains(nullptr, chain());
+    const auto& voice = snapshot->voices[0];
 
     EXPECT_EQ(voice.di.audio, di);
     EXPECT_EQ(voice.processed.audio, nullptr);
@@ -241,7 +245,8 @@ TEST_F(SnapshotBuilderTest, FFX02_MonitoringDiHearsTheDiInputThroughTheDiChainOn
     addBothSignals();
     project.voice(0).setMonitor(engine::MonitorSource::di);
 
-    const auto& voice = buildWithChains(chain(), chain())->voices[0];
+    const auto snapshot = buildWithChains(chain(), chain());
+    const auto& voice = snapshot->voices[0];
 
     EXPECT_EQ(voice.di.monitoredInput, 0);
     EXPECT_EQ(voice.processed.monitoredInput, -1);
