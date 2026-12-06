@@ -85,8 +85,7 @@ std::shared_ptr<const TakeAudio> impulseAt(std::int64_t index, std::int64_t leng
 VoiceSnapshot playing(std::shared_ptr<const TakeAudio> audio, std::int64_t start, std::int64_t latency)
 {
     VoiceSnapshot voice;
-    voice.hasTake = true;
-    voice.audio = std::move(audio);
+    voice.di.audio = std::move(audio);
     voice.takeStartSample = start;
     voice.takeLatencyOffsetSamples = latency;
     return voice;
@@ -179,8 +178,7 @@ TEST(AudioEngineTest, FWI06_MonitoringWorksWhileStopped)
 {
     LoopbackRig rig{kBlock};
     VoiceSnapshot monitored;
-    monitored.inputDi = 0;
-    monitored.monitor = MonitorSource::di;
+    monitored.di.monitoredInput = 0;
     rig.publish({monitored});
     rig.tone.setEnabled(true);
     const auto first = rig.run(1);
@@ -198,7 +196,7 @@ TEST(AudioEngineTest, FFX02_VoicesWithEffectsPlayThroughTheirChain)
     LoopbackRig rig{kBlock};
     auto effect = std::make_shared<FakeEffect>(0.5F, 0.5F);
     auto voice = playing(impulseAt(3, 100), 0, 0);
-    voice.effects = std::make_shared<EffectChain>(std::vector<std::shared_ptr<AudioEffect>>{effect});
+    voice.di.effects = std::make_shared<EffectChain>(std::vector<std::shared_ptr<AudioEffect>>{effect});
     rig.publish({voice});
     rig.transport.play();
 
@@ -212,13 +210,17 @@ TEST(AudioEngineTest, FFX03_PrepareSetsUpTheEffectsOfTheCurrentSnapshot)
 {
     LoopbackRig rig{kBlock};
     auto effect = std::make_shared<FakeEffect>();
+    auto processedEffect = std::make_shared<FakeEffect>();
     VoiceSnapshot withEffects;
-    withEffects.effects = std::make_shared<EffectChain>(std::vector<std::shared_ptr<AudioEffect>>{effect});
+    withEffects.di.effects = std::make_shared<EffectChain>(std::vector<std::shared_ptr<AudioEffect>>{effect});
+    withEffects.processed.effects =
+        std::make_shared<EffectChain>(std::vector<std::shared_ptr<AudioEffect>>{processedEffect});
     rig.publish({VoiceSnapshot{}, withEffects});
 
     rig.engine.prepare(96000.0);
 
     EXPECT_DOUBLE_EQ(effect->preparedRate, 96000.0);
+    EXPECT_DOUBLE_EQ(processedEffect->preparedRate, 96000.0);
 }
 
 TEST(AudioEngineTest, Q01_ProbeMeasuresTheLoopback)

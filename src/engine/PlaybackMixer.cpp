@@ -1,6 +1,7 @@
 #include "engine/PlaybackMixer.h"
 
 #include <algorithm>
+#include <initializer_list>
 
 namespace snotes::engine
 {
@@ -11,6 +12,7 @@ void PlaybackMixer::renderTakes(const ProjectSnapshot& snapshot,
                                 int numOutputs,
                                 int numSamples) noexcept
 {
+    const Destination destination{.outputs = outputs, .numOutputs = numOutputs};
     for (const auto& voice : snapshot.voices)
     {
         if (!voice.audible)
@@ -23,15 +25,9 @@ void PlaybackMixer::renderTakes(const ProjectSnapshot& snapshot,
                     *voice.notes, snapshot.sampleRate, position, gain, outputs, numOutputs, numSamples);
             continue;
         }
-        if (!voice.audio || hasChain(voice))
-            continue;
-        const std::int64_t start = voice.takeStartSample - voice.takeLatencyOffsetSamples;
-        for (int offset = 0; offset < numSamples; offset += kChunk)
-        {
-            const int count = std::min(kChunk, numSamples - offset);
-            voice.audio->read(position + offset - start, count, scratch_.data());
-            add(scratch_.data(), gain, outputs, numOutputs, offset, count);
-        }
+        for (const auto* signal : {&voice.di, &voice.processed})
+            if (signal->audio && !hasChain(*signal))
+                renderTake(voice, *signal, gain, position, destination, numSamples);
     }
 }
 
@@ -42,16 +38,15 @@ void PlaybackMixer::renderMonitoring(const ProjectSnapshot& snapshot,
                                      int numOutputs,
                                      int numSamples) noexcept
 {
+    const Destination destination{.outputs = outputs, .numOutputs = numOutputs};
     for (const auto& voice : snapshot.voices)
-    {
-        if (voice.monitor == MonitorSource::off ||
-            (voice.monitor == MonitorSource::processed && hasChain(voice)))
-            continue;
-        const int input = voice.monitor == MonitorSource::processed ? voice.inputWet : voice.inputDi;
-        if (input < 0 || input >= numInputs || inputs[input] == nullptr)
-            continue;
-        add(inputs[input], voice.gain * snapshot.masterGain, outputs, numOutputs, 0, numSamples);
-    }
+        for (const auto* signal : {&voice.di, &voice.processed})
+        {
+            if (hasChain(*signal))
+                continue;
+            if (const float* const input = monitoredInput(*signal, inputs, numInputs); input != nullptr)
+                add(input, voice.gain * snapshot.masterGain, destination, 0, numSamples);
+        }
 }
 
 void PlaybackMixer::renderEffects(const ProjectSnapshot& snapshot,
@@ -63,41 +58,61 @@ void PlaybackMixer::renderEffects(const ProjectSnapshot& snapshot,
                                   int numOutputs,
                                   int numSamples) noexcept
 {
+    const Destination destination{.outputs = outputs, .numOutputs = numOutputs};
     for (const auto& voice : snapshot.voices)
-        if (hasChain(voice))
-            renderEffectVoice(
-                snapshot, voice, playing, position, inputs, numInputs, outputs, numOutputs, numSamples);
+        for (const auto* signal : {&voice.di, &voice.processed})
+            if (hasChain(*signal))
+                renderEffectSignal(
+                    snapshot, voice, *signal, playing, position, inputs, numInputs, destination, numSamples);
 }
 
-bool PlaybackMixer::hasChain(const VoiceSnapshot& voice) noexcept
+bool PlaybackMixer::hasChain(const SignalSnapshot& signal) noexcept
 {
-    return voice.effects != nullptr && !voice.effects->empty();
+    return signal.effects != nullptr && !signal.effects->empty();
 }
 
-const float*
-PlaybackMixer::monitoredInput(const VoiceSnapshot& voice, const float* const* inputs, int numInputs) noexcept
+const float* PlaybackMixer::monitoredInput(const SignalSnapshot& signal,
+                                           const float* const* inputs,
+                                           int numInputs) noexcept
 {
-    if (voice.monitor != MonitorSource::processed || voice.inputDi < 0 || voice.inputDi >= numInputs)
+    if (signal.monitoredInput < 0 || signal.monitoredInput >= numInputs)
         return nullptr;
-    return inputs[voice.inputDi];
+    return inputs[signal.monitoredInput];
 }
 
-void PlaybackMixer::renderEffectVoice(const ProjectSnapshot& snapshot,
-                                      const VoiceSnapshot& voice,
-                                      bool playing,
-                                      std::int64_t position,
-                                      const float* const* inputs,
-                                      int numInputs,
-                                      float* const* outputs,
-                                      int numOutputs,
-                                      int numSamples) noexcept
+void PlaybackMixer::renderTake(const VoiceSnapshot& voice,
+                               const SignalSnapshot& signal,
+                               float gain,
+                               std::int64_t position,
+                               Destination destination,
+                               int numSamples) noexcept
 {
-    EffectChain& chain = *voice.effects;
-    const bool takePlays = playing && !snapshot.playsTranscription && voice.audible && voice.audio != nullptr;
+    const std::int64_t start = voice.takeStartSample - voice.takeLatencyOffsetSamples;
+    for (int offset = 0; offset < numSamples; offset += kChunk)
+    {
+        const int count = std::min(kChunk, numSamples - offset);
+        signal.audio->read(position + offset - start, count, scratch_.data());
+        add(scratch_.data(), gain, destination, offset, count);
+    }
+}
+
+void PlaybackMixer::renderEffectSignal(const ProjectSnapshot& snapshot,
+                                       const VoiceSnapshot& voice,
+                                       const SignalSnapshot& signal,
+                                       bool playing,
+                                       std::int64_t position,
+                                       const float* const* inputs,
+                                       int numInputs,
+                                       Destination destination,
+                                       int numSamples) noexcept
+{
+    EffectChain& chain = *signal.effects;
+    const bool takePlays =
+        playing && !snapshot.playsTranscription && voice.audible && signal.audio != nullptr;
     EffectSources sources{
-        .take = takePlays ? voice.audio.get() : nullptr,
+        .take = takePlays ? signal.audio.get() : nullptr,
         .takeStart = voice.takeStartSample - voice.takeLatencyOffsetSamples - chain.latencySamples(),
-        .monitored = monitoredInput(voice, inputs, numInputs),
+        .monitored = monitoredInput(signal, inputs, numInputs),
         .gain = voice.gain * snapshot.masterGain,
     };
     // What the chain gives out is heard if the voice is audible, or monitored even while muted, like a
@@ -105,7 +120,7 @@ void PlaybackMixer::renderEffectVoice(const ProjectSnapshot& snapshot,
     sources.heard = voice.audible || sources.monitored != nullptr;
     for (int offset = 0; offset < numSamples; offset += kChunk)
         renderEffectChunk(
-            chain, sources, position, offset, std::min(kChunk, numSamples - offset), outputs, numOutputs);
+            chain, sources, position, offset, std::min(kChunk, numSamples - offset), destination);
 }
 
 void PlaybackMixer::renderEffectChunk(EffectChain& chain,
@@ -113,8 +128,7 @@ void PlaybackMixer::renderEffectChunk(EffectChain& chain,
                                       std::int64_t position,
                                       int offset,
                                       int count,
-                                      float* const* outputs,
-                                      int numOutputs) noexcept
+                                      Destination destination) noexcept
 {
     float* const left = scratch_.data();
     float* const right = right_.data();
@@ -129,9 +143,9 @@ void PlaybackMixer::renderEffectChunk(EffectChain& chain,
     chain.process(left, right, count);
     if (!sources.heard)
         return;
-    for (int channel = 0; channel < numOutputs; ++channel)
+    for (int channel = 0; channel < destination.numOutputs; ++channel)
     {
-        float* const output = outputs[channel];
+        float* const output = destination.outputs[channel];
         if (output == nullptr)
             continue;
         const float* const source = channel % 2 == 0 ? left : right;
@@ -141,11 +155,11 @@ void PlaybackMixer::renderEffectChunk(EffectChain& chain,
 }
 
 void PlaybackMixer::add(
-    const float* source, float gain, float* const* outputs, int numOutputs, int offset, int count) noexcept
+    const float* source, float gain, Destination destination, int offset, int count) noexcept
 {
-    for (int channel = 0; channel < numOutputs; ++channel)
+    for (int channel = 0; channel < destination.numOutputs; ++channel)
     {
-        float* const output = outputs[channel];
+        float* const output = destination.outputs[channel];
         if (output == nullptr)
             continue;
         for (int sample = 0; sample < count; ++sample)

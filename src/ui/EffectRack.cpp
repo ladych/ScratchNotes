@@ -1,5 +1,6 @@
 #include "ui/EffectRack.h"
 
+#include <initializer_list>
 #include <set>
 #include <utility>
 
@@ -16,12 +17,12 @@ EffectRack::EffectRack(juce::ValueTree project,
 {
 }
 
-std::shared_ptr<engine::EffectChain> EffectRack::chain(const model::Voice& voice)
+std::shared_ptr<engine::EffectChain> EffectRack::chain(const model::Voice& voice, model::Signal signal)
 {
     std::vector<std::shared_ptr<engine::AudioEffect>> effects;
-    for (int index = 0; index < voice.numEffects(); ++index)
+    for (int index = 0; index < voice.numEffects(signal); ++index)
     {
-        const auto effect = voice.effect(index);
+        const auto effect = voice.effect(signal, index);
         if (effect.isBypassed())
             continue;
         if (auto loaded = load(effect))
@@ -32,15 +33,15 @@ std::shared_ptr<engine::EffectChain> EffectRack::chain(const model::Voice& voice
     return std::make_shared<engine::EffectChain>(std::move(effects));
 }
 
-std::vector<EffectRow> EffectRack::rows(const std::string& voiceId)
+std::vector<EffectRow> EffectRack::rows(const std::string& voiceId, model::Signal signal)
 {
     std::vector<EffectRow> rows;
     const auto found = voice(voiceId);
     if (!found)
         return rows;
-    for (int index = 0; index < found->numEffects(); ++index)
+    for (int index = 0; index < found->numEffects(signal); ++index)
     {
-        const auto effect = found->effect(index);
+        const auto effect = found->effect(signal, index);
         rows.push_back({.id = effect.id(),
                         .name = effect.name(),
                         .bypassed = effect.isBypassed(),
@@ -49,19 +50,19 @@ std::vector<EffectRow> EffectRack::rows(const std::string& voiceId)
     return rows;
 }
 
-double EffectRack::latencyMs(const std::string& voiceId)
+double EffectRack::latencyMs(const std::string& voiceId, model::Signal signal)
 {
     const auto found = voice(voiceId);
     if (!found)
         return 0.0;
-    const auto effects = chain(*found);
+    const auto effects = chain(*found, signal);
     if (!effects)
         return 0.0;
     constexpr double kMsPerSecond = 1000.0;
     return effects->latencySamples() * kMsPerSecond / sampleRate();
 }
 
-bool EffectRack::add(const std::string& voiceId, const PluginDescription& plugin)
+bool EffectRack::add(const std::string& voiceId, model::Signal signal, const PluginDescription& plugin)
 {
     auto found = voice(voiceId);
     if (!found)
@@ -75,39 +76,39 @@ bool EffectRack::add(const std::string& voiceId, const PluginDescription& plugin
     entries_[id] = std::move(instance);
     adding_ = id;
     undoManager_.beginNewTransaction();
-    found->addEffect({.id = id, .pluginId = plugin.id, .name = plugin.name});
+    found->addEffect(signal, {.id = id, .pluginId = plugin.id, .name = plugin.name});
     adding_.clear();
     return true;
 }
 
-void EffectRack::remove(const std::string& voiceId, int index)
+void EffectRack::remove(const std::string& voiceId, model::Signal signal, int index)
 {
     auto found = voice(voiceId);
-    if (!found || index < 0 || index >= found->numEffects())
+    if (!found || index < 0 || index >= found->numEffects(signal))
         return;
-    auto effect = found->effect(index);
+    auto effect = found->effect(signal, index);
     if (const auto entry = entries_.find(effect.id()); entry != entries_.end() && entry->second)
         store(effect, *entry->second);
     undoManager_.beginNewTransaction();
-    found->removeEffect(index);
+    found->removeEffect(signal, index);
 }
 
-void EffectRack::move(const std::string& voiceId, int from, int to)
+void EffectRack::move(const std::string& voiceId, model::Signal signal, int from, int to)
 {
     if (auto found = voice(voiceId))
     {
         undoManager_.beginNewTransaction();
-        found->moveEffect(from, to);
+        found->moveEffect(signal, from, to);
     }
 }
 
-void EffectRack::setBypassed(const std::string& voiceId, int index, bool bypassed)
+void EffectRack::setBypassed(const std::string& voiceId, model::Signal signal, int index, bool bypassed)
 {
     auto found = voice(voiceId);
-    if (!found || index < 0 || index >= found->numEffects())
+    if (!found || index < 0 || index >= found->numEffects(signal))
         return;
     undoManager_.beginNewTransaction();
-    found->effect(index).setBypassed(bypassed);
+    found->effect(signal, index).setBypassed(bypassed);
 }
 
 std::shared_ptr<PluginInstance> EffectRack::instance(const std::string& effectId)
@@ -193,32 +194,36 @@ void EffectRack::storeIfChanged(model::Effect& effect, PluginInstance& instance)
         store(effect, instance);
 }
 
-void EffectRack::forEachLoaded(const std::function<void(model::Effect&, PluginInstance&)>& action)
+void EffectRack::forEachEffect(const std::function<void(model::Effect&)>& action) const
 {
     const auto whole = project();
     for (int voiceIndex = 0; voiceIndex < whole.numVoices(); ++voiceIndex)
     {
         const auto voice = whole.voice(voiceIndex);
-        for (int index = 0; index < voice.numEffects(); ++index)
+        for (const auto signal : {model::Signal::di, model::Signal::processed})
+            for (int index = 0; index < voice.numEffects(signal); ++index)
+            {
+                auto effect = voice.effect(signal, index);
+                action(effect);
+            }
+    }
+}
+
+void EffectRack::forEachLoaded(const std::function<void(model::Effect&, PluginInstance&)>& action)
+{
+    forEachEffect(
+        [this, &action](model::Effect& effect)
         {
-            auto effect = voice.effect(index);
             if (const auto entry = entries_.find(effect.id()); entry != entries_.end() && entry->second)
                 action(effect, *entry->second);
-        }
-    }
+        });
 }
 
 void EffectRack::prune()
 {
     std::set<std::string> present;
     present.insert(adding_);
-    const auto whole = project();
-    for (int voiceIndex = 0; voiceIndex < whole.numVoices(); ++voiceIndex)
-    {
-        const auto voice = whole.voice(voiceIndex);
-        for (int index = 0; index < voice.numEffects(); ++index)
-            present.insert(voice.effect(index).id());
-    }
+    forEachEffect([&present](model::Effect& effect) { present.insert(effect.id()); });
     std::erase_if(entries_, [&present](const auto& entry) { return !present.contains(entry.first); });
 }
 

@@ -131,9 +131,9 @@ TEST(RealtimeAllocationTest, Q04_PlaybackOverdubClickAndProbeDoNotAllocate)
     auto snapshot = std::make_unique<ProjectSnapshot>();
     snapshot->clickBpm = 120.0;
     VoiceSnapshot voice;
-    voice.inputDi = 0;
-    voice.monitor = MonitorSource::processed;
-    voice.audio = std::make_shared<const TakeAudio>(std::vector<float>(48000, 0.1F));
+    voice.di.monitoredInput = 0;
+    voice.di.audio = std::make_shared<const TakeAudio>(std::vector<float>(48000, 0.1F));
+    voice.processed.audio = voice.di.audio;
     snapshot->voices = {voice, voice};
     snapshots.publish(std::move(snapshot));
     Transport transport;

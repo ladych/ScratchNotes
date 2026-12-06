@@ -17,7 +17,9 @@ inline const juce::Identifier beatGrid{"BEAT_GRID"};
 inline const juce::Identifier meterReading{"METER_READING"};
 inline const juce::Identifier mix{"MIX"};
 inline const juce::Identifier noteEdit{"NOTE_EDIT"};
+/// The effect chain of the DI signal; EFFECTS_WET is the one of the processed signal.
 inline const juce::Identifier effects{"EFFECTS"};
+inline const juce::Identifier effectsWet{"EFFECTS_WET"};
 inline const juce::Identifier effect{"EFFECT"};
 
 // Properties

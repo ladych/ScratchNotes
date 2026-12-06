@@ -70,6 +70,13 @@ public:
     void setNoteEdit(const rhythm::NoteEdit& edit);
 };
 
+/// The two signals of a voice; each has its own effect chain (F-FX-01).
+enum class Signal : std::uint8_t
+{
+    di,
+    processed
+};
+
 struct EffectData
 {
     std::string id;
@@ -152,15 +159,17 @@ public:
     /// Ignores ids of takes the voice does not have.
     void setActiveTake(const std::string& id);
 
-    /// The effect chain (F-FX-01), in the order the signal runs through it; every change is undoable.
-    [[nodiscard]] int numEffects() const;
-    [[nodiscard]] Effect effect(int index) const;
+    /// The effect chain of one signal (F-FX-01), in the order the signal runs through it; every change is
+    /// undoable.
+    [[nodiscard]] int numEffects(Signal signal) const;
+    [[nodiscard]] Effect effect(Signal signal, int index) const;
+    /// Searches both chains.
     [[nodiscard]] std::optional<Effect> findEffect(const std::string& id) const;
     /// Appends the effect at the end of the chain.
-    Effect addEffect(const EffectData& data);
-    void removeEffect(int index);
+    Effect addEffect(Signal signal, const EffectData& data);
+    void removeEffect(Signal signal, int index);
     /// Moves the effect at `from` to `to`; ignores indexes outside the chain.
-    void moveEffect(int from, int to);
+    void moveEffect(Signal signal, int from, int to);
 };
 
 /// Settings of the whole mix.

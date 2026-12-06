@@ -26,7 +26,7 @@ struct TrackRow
     bool solo = false;
     engine::MonitorSource monitor = engine::MonitorSource::off;
     double gain = 1.0;
-    /// Number of effects in the chain (F-FX-01).
+    /// Number of effects in both chains (F-FX-01).
     int effects = 0;
     /// e.g. "Take 2 · 09:40"
     std::vector<std::string> takes;

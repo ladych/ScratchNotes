@@ -121,7 +121,8 @@ AppComposition::AppComposition(theme::LookAndFeel& lookAndFeel, std::function<vo
           snapshots_,
           [this](const std::string& file) { return takeAudio_.audio(file); },
           [this] { return scoreSounds_.voices(project_); },
-          [this](const model::Voice& voice) { return effectRack_.chain(voice); }),
+          [this](const model::Voice& voice, model::Signal signal)
+          { return effectRack_.chain(voice, signal); }),
       projectRepository_(fileSystem_), lastProjectSettings_(fileSystem_, settingsFile("last-project.txt")),
       document_(
           project_,

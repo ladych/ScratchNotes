@@ -14,10 +14,12 @@ namespace snotes::app
 {
 
 class EffectChainPanel;
+class EffectChainsPanel;
 
-/// Humble object (E-03): the windows of the effect chains (F-FX-01) and of the plugin editors (F-FX-05),
-/// one per voice and one per effect, and the plugin search dialog (F-FX-04). Edits go to ui::EffectRack,
-/// texts come from ui/EffectChainText. Windows of voices and effects that left the project close in poll().
+/// Humble object (E-03): the windows of the effect chains (F-FX-01), with both chains of a voice in one, and
+/// of the plugin editors (F-FX-05), one per voice and one per effect, and the plugin search dialog (F-FX-04).
+/// Edits go to ui::EffectRack, texts come from ui/EffectChainText. Windows of voices and effects that left
+/// the project close in poll().
 class EffectWindows
 {
 public:

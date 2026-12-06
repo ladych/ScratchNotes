@@ -10,28 +10,62 @@ namespace snotes::model
 namespace
 {
 
+/// Which signals of a voice are heard.
+struct Heard
+{
+    bool di = false;
+    bool processed = false;
+};
+
+Heard heard(const engine::VoiceSnapshot& entry, bool hasProcessed)
+{
+    const bool diChain = entry.di.effects != nullptr;
+    const bool processedChain = entry.processed.effects != nullptr;
+    return {.di = diChain || !hasProcessed, .processed = hasProcessed && (processedChain || !diChain)};
+}
+
+void setMonitoring(engine::VoiceSnapshot& entry, const Voice& voice)
+{
+    const auto monitor = voice.monitor();
+    if (monitor == engine::MonitorSource::di)
+        entry.di.monitoredInput = voice.inputDi();
+    if (monitor != engine::MonitorSource::processed)
+        return;
+    const auto signals = heard(entry, true);
+    if (signals.di)
+        entry.di.monitoredInput = voice.inputDi();
+    if (signals.processed)
+        entry.processed.monitoredInput = voice.inputWet();
+}
+
+void setTake(engine::VoiceSnapshot& entry, const Take& take, const TakeAudioSource& audio)
+{
+    entry.takeStartSample = take.startSample();
+    entry.takeLatencyOffsetSamples = take.latencyOffsetSamples();
+    const auto wet = take.wetFile();
+    const auto signals = heard(entry, !wet.empty());
+    if (signals.di)
+        entry.di.audio = audio(take.diFile());
+    if (signals.processed)
+        entry.processed.audio = audio(wet);
+}
+
 engine::VoiceSnapshot voiceSnapshot(const Voice& voice,
                                     bool anySolo,
                                     const TakeAudioSource& audio,
                                     const EffectChainSource& effects)
 {
     engine::VoiceSnapshot entry;
-    entry.inputDi = voice.inputDi();
-    entry.inputWet = voice.inputWet();
     entry.gain = static_cast<float>(voice.gain());
     entry.audible = !voice.isMuted() && (!anySolo || voice.isSolo());
-    entry.monitor = voice.monitor();
     if (effects)
-        entry.effects = effects(voice);
-    if (const auto take = voice.activeTake())
     {
-        entry.hasTake = true;
-        entry.takeStartSample = take->startSample();
-        entry.takeLatencyOffsetSamples = take->latencyOffsetSamples();
-        // The effect chain makes the processed signal from the DI (F-FX-02).
-        const auto wet = entry.effects ? std::string{} : take->wetFile();
-        entry.audio = audio(wet.empty() ? take->diFile() : wet);
+        entry.di.effects = effects(voice, Signal::di);
+        entry.processed.effects = effects(voice, Signal::processed);
     }
+    setMonitoring(entry, voice);
+    if (const auto take = voice.activeTake())
+        setTake(entry, *take, audio);
     return entry;
 }
 

@@ -395,66 +395,96 @@ TEST_F(ProjectTest, FAU04_RemovingTheLastTakeLeavesNoActiveTake)
 TEST_F(ProjectTest, FFX01_EffectChainIsEditedWithUndo)
 {
     auto voice = addGuitar();
-    EXPECT_EQ(voice.numEffects(), 0);
+    EXPECT_EQ(voice.numEffects(Signal::di), 0);
     EXPECT_FALSE(voice.findEffect("e1").has_value());
 
     undoManager.beginNewTransaction();
-    voice.addEffect({.id = "e1", .pluginId = "VST3-Amp-1", .name = "Amp"});
-    voice.addEffect({.id = "e2", .pluginId = "VST3-Hall-2", .name = "Hall"});
-    ASSERT_EQ(voice.numEffects(), 2);
-    EXPECT_EQ(voice.effect(0).id(), "e1");
-    EXPECT_EQ(voice.effect(0).pluginId(), "VST3-Amp-1");
-    EXPECT_EQ(voice.effect(0).name(), "Amp");
-    EXPECT_FALSE(voice.effect(0).isBypassed());
+    voice.addEffect(Signal::di, {.id = "e1", .pluginId = "VST3-Amp-1", .name = "Amp"});
+    voice.addEffect(Signal::di, {.id = "e2", .pluginId = "VST3-Hall-2", .name = "Hall"});
+    ASSERT_EQ(voice.numEffects(Signal::di), 2);
+    EXPECT_EQ(voice.effect(Signal::di, 0).id(), "e1");
+    EXPECT_EQ(voice.effect(Signal::di, 0).pluginId(), "VST3-Amp-1");
+    EXPECT_EQ(voice.effect(Signal::di, 0).name(), "Amp");
+    EXPECT_FALSE(voice.effect(Signal::di, 0).isBypassed());
     EXPECT_EQ(voice.findEffect("e2")->name(), "Hall");
 
     undoManager.beginNewTransaction();
-    voice.moveEffect(1, 0);
-    EXPECT_EQ(voice.effect(0).id(), "e2");
+    voice.moveEffect(Signal::di, 1, 0);
+    EXPECT_EQ(voice.effect(Signal::di, 0).id(), "e2");
     undoManager.beginNewTransaction();
-    voice.effect(0).setBypassed(true);
-    EXPECT_TRUE(voice.effect(0).isBypassed());
+    voice.effect(Signal::di, 0).setBypassed(true);
+    EXPECT_TRUE(voice.effect(Signal::di, 0).isBypassed());
     undoManager.beginNewTransaction();
-    voice.removeEffect(0);
-    EXPECT_EQ(voice.numEffects(), 1);
+    voice.removeEffect(Signal::di, 0);
+    EXPECT_EQ(voice.numEffects(Signal::di), 1);
 
     undoManager.undo();
     undoManager.undo();
-    EXPECT_FALSE(voice.effect(0).isBypassed());
+    EXPECT_FALSE(voice.effect(Signal::di, 0).isBypassed());
     undoManager.undo();
-    EXPECT_EQ(voice.effect(0).id(), "e1");
+    EXPECT_EQ(voice.effect(Signal::di, 0).id(), "e1");
     undoManager.undo();
-    EXPECT_EQ(voice.numEffects(), 0);
+    EXPECT_EQ(voice.numEffects(Signal::di), 0);
 }
 
 TEST_F(ProjectTest, FFX01_MovingIgnoresIndexesOutsideTheChain)
 {
     auto voice = addGuitar();
-    voice.addEffect({.id = "e1", .pluginId = "p1", .name = "A"});
-    voice.addEffect({.id = "e2", .pluginId = "p2", .name = "B"});
+    voice.addEffect(Signal::di, {.id = "e1", .pluginId = "p1", .name = "A"});
+    voice.addEffect(Signal::di, {.id = "e2", .pluginId = "p2", .name = "B"});
 
-    voice.moveEffect(-1, 0);
-    voice.moveEffect(2, 0);
-    voice.moveEffect(0, -1);
-    voice.moveEffect(0, 2);
-    voice.moveEffect(1, 1);
+    voice.moveEffect(Signal::di, -1, 0);
+    voice.moveEffect(Signal::di, 2, 0);
+    voice.moveEffect(Signal::di, 0, -1);
+    voice.moveEffect(Signal::di, 0, 2);
+    voice.moveEffect(Signal::di, 1, 1);
 
-    EXPECT_EQ(voice.effect(0).id(), "e1");
-    EXPECT_EQ(voice.effect(1).id(), "e2");
+    EXPECT_EQ(voice.effect(Signal::di, 0).id(), "e1");
+    EXPECT_EQ(voice.effect(Signal::di, 1).id(), "e2");
+}
+
+TEST_F(ProjectTest, FFX01_DiAndProcessedSignalHaveTheirOwnChains)
+{
+    auto voice = addGuitar();
+    voice.addEffect(Signal::di, {.id = "amp", .pluginId = "p1", .name = "Amp"});
+    undoManager.beginNewTransaction();
+    voice.addEffect(Signal::processed, {.id = "hall", .pluginId = "p2", .name = "Hall"});
+    voice.addEffect(Signal::processed, {.id = "eq", .pluginId = "p3", .name = "EQ"});
+
+    EXPECT_EQ(voice.numEffects(Signal::di), 1);
+    ASSERT_EQ(voice.numEffects(Signal::processed), 2);
+    EXPECT_EQ(voice.effect(Signal::processed, 0).id(), "hall");
+    // The DI chain keeps the element of the single chain before, so older projects load it as the DI chain.
+    EXPECT_EQ(voice.tree().getChildWithName(ids::effects).getChild(0)[ids::id].toString(), "amp");
+    EXPECT_EQ(voice.tree().getChildWithName(ids::effectsWet).getNumChildren(), 2);
+    EXPECT_EQ(voice.findEffect("amp")->name(), "Amp");
+    EXPECT_EQ(voice.findEffect("eq")->name(), "EQ");
+
+    undoManager.beginNewTransaction();
+    voice.moveEffect(Signal::processed, 1, 0);
+    EXPECT_EQ(voice.effect(Signal::processed, 0).id(), "eq");
+    voice.removeEffect(Signal::processed, 0);
+    EXPECT_EQ(voice.numEffects(Signal::processed), 1);
+    EXPECT_EQ(voice.numEffects(Signal::di), 1);
+
+    undoManager.undo();
+    undoManager.undo();
+    EXPECT_EQ(voice.numEffects(Signal::processed), 0);
+    EXPECT_EQ(voice.numEffects(Signal::di), 1);
 }
 
 TEST_F(ProjectTest, FFX06_PluginStateIsStoredWithoutUndo)
 {
     auto voice = addGuitar();
-    auto effect = voice.addEffect({.id = "e1", .pluginId = "p1", .name = "A"});
+    auto effect = voice.addEffect(Signal::di, {.id = "e1", .pluginId = "p1", .name = "A"});
     EXPECT_EQ(effect.state(), "");
     undoManager.beginNewTransaction();
 
     effect.setState("QUJD");
 
-    EXPECT_EQ(voice.effect(0).state(), "QUJD");
+    EXPECT_EQ(voice.effect(Signal::di, 0).state(), "QUJD");
     undoManager.undo(); // undoes adding the effect, not the state
-    EXPECT_EQ(voice.numEffects(), 0);
+    EXPECT_EQ(voice.numEffects(Signal::di), 0);
 }
 
 TEST_F(ProjectTest, FPJ04_ChangesCanBeUndone)
