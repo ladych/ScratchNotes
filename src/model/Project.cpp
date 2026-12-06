@@ -34,6 +34,11 @@ rhythm::NoteEdit noteEditOf(const juce::ValueTree& child)
             .durationTicks = static_cast<juce::int64>(child[ids::durationTicks])};
 }
 
+const juce::Identifier& chainType(Signal signal)
+{
+    return signal == Signal::di ? ids::effects : ids::effectsWet;
+}
+
 } // namespace
 
 Take::Take(juce::ValueTree tree, juce::UndoManager* undoManager) : TreeNode(std::move(tree), undoManager) {}
@@ -344,42 +349,47 @@ void Voice::setActiveTake(const std::string& id)
         setString(ids::activeTakeId, id);
 }
 
-int Voice::numEffects() const
+int Voice::numEffects(Signal signal) const
 {
-    return tree().getChildWithName(ids::effects).getNumChildren();
+    return tree().getChildWithName(chainType(signal)).getNumChildren();
 }
 
-Effect Voice::effect(int index) const
+Effect Voice::effect(Signal signal, int index) const
 {
-    return {tree().getChildWithName(ids::effects).getChild(index), undoManager()};
+    return {tree().getChildWithName(chainType(signal)).getChild(index), undoManager()};
 }
 
 std::optional<Effect> Voice::findEffect(const std::string& id) const
 {
-    auto found = tree().getChildWithName(ids::effects).getChildWithProperty(ids::id, toJuce(id));
-    if (!found.isValid())
-        return std::nullopt;
-    return Effect{found, undoManager()};
+    for (const auto signal : {Signal::di, Signal::processed})
+    {
+        auto found = tree().getChildWithName(chainType(signal)).getChildWithProperty(ids::id, toJuce(id));
+        if (found.isValid())
+            return Effect{found, undoManager()};
+    }
+    return std::nullopt;
 }
 
-Effect Voice::addEffect(const EffectData& data)
+Effect Voice::addEffect(Signal signal, const EffectData& data)
 {
     juce::ValueTree effect{ids::effect};
     effect.setProperty(ids::id, toJuce(data.id), nullptr);
     effect.setProperty(ids::pluginId, toJuce(data.pluginId), nullptr);
     effect.setProperty(ids::name, toJuce(data.name), nullptr);
-    mutableTree().getOrCreateChildWithName(ids::effects, undoManager()).appendChild(effect, undoManager());
+    mutableTree()
+        .getOrCreateChildWithName(chainType(signal), undoManager())
+        .appendChild(effect, undoManager());
     return {effect, undoManager()};
 }
 
-void Voice::removeEffect(int index)
+void Voice::removeEffect(Signal signal, int index)
 {
-    mutableTree().getChildWithName(ids::effects).removeChild(index, undoManager());
+    mutableTree().getChildWithName(chainType(signal)).removeChild(index, undoManager());
 }
 
-void Voice::moveEffect(int from, int to)
+void Voice::moveEffect(Signal signal, int from, int to)
 {
-    auto effects = mutableTree().getChildWithName(ids::effects);
+    auto effects = mutableTree().getChildWithName(chainType(signal));
     const int count = effects.getNumChildren();
     if (from < 0 || from >= count || to < 0 || to >= count || from == to)
         return;

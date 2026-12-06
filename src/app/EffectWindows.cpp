@@ -71,8 +71,8 @@ private:
     std::shared_ptr<ui::PluginInstance> plugin_;
 };
 
-/// The effect chain of one voice: a line per effect with on/off, name, editor, up, down and remove, below
-/// them "add plugin", "search plugins" and the latency of the chain.
+/// The effect chain of one signal of a voice: its heading, a line per effect with on/off, name, editor, up,
+/// down and remove, below them "add plugin", "search plugins" and the latency of the chain.
 class EffectChainPanel final : public juce::Component, private juce::AsyncUpdater
 {
 public:
@@ -80,20 +80,23 @@ public:
                      JucePluginHost& host,
                      juce::ValueTree project,
                      std::string voiceId,
+                     model::Signal signal,
                      std::function<void(const std::string&)> showEditor,
                      std::function<void()> showPluginList)
-        : rack_(rack), host_(host), voiceId_(std::move(voiceId)), showEditor_(std::move(showEditor)),
-          showPluginList_(std::move(showPluginList)),
+        : rack_(rack), host_(host), voiceId_(std::move(voiceId)), signal_(signal),
+          showEditor_(std::move(showEditor)), showPluginList_(std::move(showPluginList)),
           listener_(std::move(project), [this] { triggerAsyncUpdate(); })
     {
+        heading_.setText(fromUtf8(ui::effectChainHeading(signal_)), juce::dontSendNotification);
+        heading_.setFont(heading_.getFont().boldened());
         add_.setButtonText(i18n::trJuce("Add plugin..."));
         add_.onClick = [this] { showAddMenu(); };
         search_.setButtonText(i18n::trJuce("Search plugins..."));
         search_.onClick = [this] { showPluginList_(); };
-        empty_.setText(i18n::trJuce("No effects yet. The chain makes the processed signal from the DI."),
-                       juce::dontSendNotification);
+        empty_.setText(i18n::trJuce("No effects yet."), juce::dontSendNotification);
         empty_.setJustificationType(juce::Justification::centred);
-        for (auto* component : std::initializer_list<juce::Component*>{&add_, &search_, &latency_, &empty_})
+        for (auto* component :
+             std::initializer_list<juce::Component*>{&heading_, &add_, &search_, &latency_, &empty_})
             addAndMakeVisible(component);
         rebuild();
     }
@@ -101,6 +104,7 @@ public:
     void resized() override
     {
         auto area = getLocalBounds().reduced(kPadding);
+        heading_.setBounds(area.removeFromTop(kRowHeight));
         auto bottom = area.removeFromBottom(kRowHeight * 2 + kPadding);
         latency_.setBounds(bottom.removeFromBottom(kRowHeight));
         bottom.removeFromBottom(kPadding);
@@ -145,7 +149,7 @@ private:
     void rebuild()
     {
         rows_.clear();
-        const auto rows = rack_.rows(voiceId_);
+        const auto rows = rack_.rows(voiceId_, signal_);
         const int count = static_cast<int>(rows.size());
         for (int index = 0; index < count; ++index)
         {
@@ -153,7 +157,7 @@ private:
             addAndMakeVisible(*rows_.back());
         }
         empty_.setVisible(rows_.empty());
-        latency_.setText(fromUtf8(ui::effectLatencyText(rack_.latencyMs(voiceId_))),
+        latency_.setText(fromUtf8(ui::effectLatencyText(rack_.latencyMs(voiceId_, signal_))),
                          juce::dontSendNotification);
         resized();
     }
@@ -164,20 +168,20 @@ private:
         row->on.setToggleState(!entry.bypassed, juce::dontSendNotification);
         row->on.setTooltip(i18n::trJuce("Switch the effect on or off"));
         row->on.onClick = [this, index, button = &row->on]
-        { rack_.setBypassed(voiceId_, index, !button->getToggleState()); };
+        { rack_.setBypassed(voiceId_, signal_, index, !button->getToggleState()); };
         row->name.setText(fromUtf8(ui::effectRowLabel(entry)), juce::dontSendNotification);
         row->editor.setButtonText(i18n::trJuce("Editor"));
         row->editor.setEnabled(!entry.missing);
         row->editor.onClick = [this, id = entry.id] { showEditor_(id); };
         row->up.setButtonText(juce::String::fromUTF8("▲"));
         row->up.setEnabled(index > 0);
-        row->up.onClick = [this, index] { rack_.move(voiceId_, index, index - 1); };
+        row->up.onClick = [this, index] { rack_.move(voiceId_, signal_, index, index - 1); };
         row->down.setButtonText(juce::String::fromUTF8("▼"));
         row->down.setEnabled(index + 1 < count);
-        row->down.onClick = [this, index] { rack_.move(voiceId_, index, index + 1); };
+        row->down.onClick = [this, index] { rack_.move(voiceId_, signal_, index, index + 1); };
         row->remove.setButtonText(juce::String::fromUTF8("×"));
         row->remove.setTooltip(i18n::trJuce("Remove effect"));
-        row->remove.onClick = [this, index] { rack_.remove(voiceId_, index); };
+        row->remove.onClick = [this, index] { rack_.remove(voiceId_, signal_, index); };
         return row;
     }
 
@@ -211,7 +215,7 @@ private:
 
     void add(const ui::PluginDescription& plugin)
     {
-        if (rack_.add(voiceId_, plugin))
+        if (rack_.add(voiceId_, signal_, plugin))
             return;
         juce::AlertWindow::showAsync(juce::MessageBoxOptions::makeOptionsOk(
                                          juce::MessageBoxIconType::WarningIcon,
@@ -223,14 +227,51 @@ private:
     ui::EffectRack& rack_;
     JucePluginHost& host_;
     std::string voiceId_;
+    model::Signal signal_;
     std::function<void(const std::string&)> showEditor_;
     std::function<void()> showPluginList_;
+    juce::Label heading_;
     juce::TextButton add_;
     juce::TextButton search_;
     juce::Label latency_;
     juce::Label empty_;
     std::vector<std::unique_ptr<Row>> rows_;
     model::TreeChangeListener listener_;
+};
+
+/// Both effect chains of a voice, the DI chain above the one of the processed signal.
+class EffectChainsPanel final : public juce::Component
+{
+public:
+    EffectChainsPanel(ui::EffectRack& rack,
+                      JucePluginHost& host,
+                      const juce::ValueTree& project,
+                      const std::string& voiceId,
+                      const std::function<void(const std::string&)>& showEditor,
+                      const std::function<void()>& showPluginList)
+        : di_(rack, host, project, voiceId, model::Signal::di, showEditor, showPluginList),
+          processed_(rack, host, project, voiceId, model::Signal::processed, showEditor, showPluginList)
+    {
+        addAndMakeVisible(di_);
+        addAndMakeVisible(processed_);
+    }
+
+    void resized() override
+    {
+        auto area = getLocalBounds();
+        di_.setBounds(area.removeFromTop(area.getHeight() / 2));
+        processed_.setBounds(area);
+    }
+
+    void paint(juce::Graphics& graphics) override
+    {
+        graphics.setColour(findColour(juce::Label::textColourId).withAlpha(0.3F));
+        graphics.drawHorizontalLine(getHeight() / 2, kPadding, static_cast<float>(getWidth() - kPadding));
+    }
+
+private:
+    EffectChainPanel di_;
+    EffectChainPanel processed_;
 };
 
 EffectWindows::EffectWindows(juce::ValueTree project, ui::EffectRack& rack, JucePluginHost& host)
@@ -250,14 +291,14 @@ void EffectWindows::showChain(const std::string& voiceId)
     const auto voice = model::Project{project_, nullptr}.findVoice(voiceId);
     if (!voice)
         return;
-    auto* panel = new EffectChainPanel(
+    auto* panel = new EffectChainsPanel(
         rack_,
         host_,
         project_,
         voiceId,
         [this](const std::string& effectId) { showEditor(effectId); },
         [this] { showPluginList(); });
-    constexpr int kPanelHeight = 320;
+    constexpr int kPanelHeight = 600;
     panel->setSize(kPanelWidth, kPanelHeight);
     chains_[voiceId] = std::make_unique<Window>(fromUtf8(ui::effectWindowTitle(voice->name())),
                                                 panel,

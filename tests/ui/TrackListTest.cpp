@@ -73,7 +73,8 @@ TEST_F(TrackListTest, FAU01_InputChoicesStartWithNone)
 
 TEST_F(TrackListTest, FAU01_RowsShowTheVoiceSettings)
 {
-    project.voice(0).addEffect({.id = "e1", .pluginId = "amp", .name = "Amp"});
+    project.voice(0).addEffect(model::Signal::di, {.id = "e1", .pluginId = "amp", .name = "Amp"});
+    project.voice(0).addEffect(model::Signal::processed, {.id = "e2", .pluginId = "hall", .name = "Hall"});
     const auto all = rows();
 
     ASSERT_EQ(all.size(), 2U);
@@ -84,7 +85,7 @@ TEST_F(TrackListTest, FAU01_RowsShowTheVoiceSettings)
     EXPECT_EQ(all[0].wetChoice, 2);
     EXPECT_FALSE(all[0].armed);
     EXPECT_EQ(all[0].monitor, engine::MonitorSource::off);
-    EXPECT_EQ(all[0].effects, 1);
+    EXPECT_EQ(all[0].effects, 2);
     EXPECT_EQ(all[1].effects, 0);
     EXPECT_EQ(all[1].profile, -1);
     EXPECT_EQ(all[1].wetChoice, 0);

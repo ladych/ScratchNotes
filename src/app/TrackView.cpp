@@ -342,11 +342,11 @@ private:
         gain_.onDragEnd = [this] { editor().setGain(id_, gain_.getValue()); };
     }
 
-    /// Opens the effect chain (F-FX-01); lit while the voice has effects.
+    /// Opens the effect chains (F-FX-01); lit while the voice has effects.
     void setUpEffectsButton()
     {
         effects_.setButtonText("FX");
-        effects_.setTooltip(i18n::trJuce("Effect chain: plugins that make the processed signal from the DI"));
+        effects_.setTooltip(i18n::trJuce("Effect chains: plugins for the DI and for the processed signal"));
         effects_.setColour(juce::TextButton::buttonOnColourId, theme::colours().accent);
         effects_.onClick = [this] { view_.context().showEffects(id_); };
     }

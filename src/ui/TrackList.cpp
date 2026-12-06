@@ -111,7 +111,7 @@ std::vector<TrackRow> trackRows(const model::Project& project,
         row.solo = voice.isSolo();
         row.monitor = voice.monitor();
         row.gain = voice.gain();
-        row.effects = voice.numEffects();
+        row.effects = voice.numEffects(model::Signal::di) + voice.numEffects(model::Signal::processed);
         fillTakes(row, voice, project.sampleRate());
         rows.push_back(std::move(row));
     }

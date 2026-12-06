@@ -26,6 +26,12 @@ std::string effectWindowTitle(const std::string& voiceName)
     return i18n::tr("Effects · %1", voiceName);
 }
 
+std::string effectChainHeading(model::Signal signal)
+{
+    return signal == model::Signal::di ? i18n::tr("DI chain: runs on the DI signal, e.g. an amp simulation")
+                                       : i18n::tr("Processed chain: runs on the processed signal");
+}
+
 std::string effectRowLabel(const EffectRow& row)
 {
     return row.missing ? i18n::tr("%1 (not installed)", row.name) : row.name;

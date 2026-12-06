@@ -27,7 +27,8 @@ struct EffectRow
     bool missing = false;
 };
 
-/// The effect chains of the voices (F-FX-01 to F-FX-03, F-FX-06): edits them in the project and keeps one
+/// The effect chains of the voices, one for the DI and one for the processed signal (F-FX-01 to F-FX-03,
+/// F-FX-06): edits them in the project and keeps one
 /// loaded plugin per effect, which the snapshots share (model::EffectChainSource). Plugins are loaded when a
 /// snapshot or the editor first needs them, and freed when their effect leaves the project; the last
 /// snapshot that still plays one frees it on the GUI thread.
@@ -50,19 +51,19 @@ public:
                model::IIdGenerator& ids,
                SampleRateSource sampleRate);
 
-    /// The effects of the voice that are switched on and loaded, null if there are none.
-    [[nodiscard]] std::shared_ptr<engine::EffectChain> chain(const model::Voice& voice);
-    [[nodiscard]] std::vector<EffectRow> rows(const std::string& voiceId);
-    /// The delay of the voice's chain in milliseconds (F-FX-03): compensated in playback, heard when
+    /// The effects of the signal's chain that are switched on and loaded, null if there are none.
+    [[nodiscard]] std::shared_ptr<engine::EffectChain> chain(const model::Voice& voice, model::Signal signal);
+    [[nodiscard]] std::vector<EffectRow> rows(const std::string& voiceId, model::Signal signal);
+    /// The delay of the signal's chain in milliseconds (F-FX-03): compensated in playback, heard when
     /// monitoring.
-    [[nodiscard]] double latencyMs(const std::string& voiceId);
+    [[nodiscard]] double latencyMs(const std::string& voiceId, model::Signal signal);
 
-    /// Appends the plugin to the voice's chain; false, and nothing changes, if it cannot be loaded.
-    bool add(const std::string& voiceId, const PluginDescription& plugin);
+    /// Appends the plugin to the signal's chain; false, and nothing changes, if it cannot be loaded.
+    bool add(const std::string& voiceId, model::Signal signal, const PluginDescription& plugin);
     /// The plugin's state is stored first, so undo brings it back as it was.
-    void remove(const std::string& voiceId, int index);
-    void move(const std::string& voiceId, int from, int to);
-    void setBypassed(const std::string& voiceId, int index, bool bypassed);
+    void remove(const std::string& voiceId, model::Signal signal, int index);
+    void move(const std::string& voiceId, model::Signal signal, int from, int to);
+    void setBypassed(const std::string& voiceId, model::Signal signal, int index, bool bypassed);
 
     /// The loaded plugin of an effect, for its editor; null if it is missing.
     [[nodiscard]] std::shared_ptr<PluginInstance> instance(const std::string& effectId);
@@ -84,6 +85,8 @@ private:
     std::shared_ptr<PluginInstance> create(const std::string& pluginId, const std::string& state);
     static void store(model::Effect& effect, PluginInstance& instance);
     static void storeIfChanged(model::Effect& effect, PluginInstance& instance);
+    /// Runs `action` for every effect in the project, in both chains of every voice.
+    void forEachEffect(const std::function<void(model::Effect&)>& action) const;
     /// Runs `action` for every effect in the project whose plugin is loaded.
     void forEachLoaded(const std::function<void(model::Effect&, PluginInstance&)>& action);
     /// Frees the plugins of effects no longer in the project.

@@ -59,6 +59,33 @@ protected:
         return SnapshotBuilder::build(project, files.source(), [this] { return scoreNotes; });
     }
 
+    /// Builds with the chains given: every voice gets `di` as DI chain and `processed` as the chain of the
+    /// processed signal.
+    [[nodiscard]] std::unique_ptr<const engine::ProjectSnapshot>
+    buildWithChains(const std::shared_ptr<engine::EffectChain>& di,
+                    const std::shared_ptr<engine::EffectChain>& processed)
+    {
+        return SnapshotBuilder::build(
+            project,
+            files.source(),
+            [this] { return scoreNotes; },
+            [&](const Voice& /*voice*/, Signal signal) { return signal == Signal::di ? di : processed; });
+    }
+
+    /// A voice recording both signals, monitoring the processed one, with a take of both.
+    void addBothSignals()
+    {
+        auto voice = addVoice("v1", 0);
+        voice.setInputWet(1);
+        voice.setMonitor(engine::MonitorSource::processed);
+        voice.addTake({.id = "t1", .diFile = "audio/t1 DI.wav", .wetFile = "audio/t1 bearbeitet.wav"});
+    }
+
+    static std::shared_ptr<engine::EffectChain> chain()
+    {
+        return std::make_shared<engine::EffectChain>(std::vector<std::shared_ptr<engine::AudioEffect>>{});
+    }
+
     juce::ValueTree tree = ProjectFactory::createDefault("Notizen");
     Project project{tree, nullptr};
     FakeTakeFiles files;
@@ -79,13 +106,13 @@ TEST_F(SnapshotBuilderTest, FWI03_CopiesVoiceAndMixSettings)
     EXPECT_FLOAT_EQ(snapshot->masterGain, 2.0F);
     ASSERT_EQ(snapshot->voices.size(), 1U);
     const auto& entry = snapshot->voices[0];
-    EXPECT_EQ(entry.inputDi, 2);
-    EXPECT_EQ(entry.inputWet, 3);
+    EXPECT_EQ(entry.di.monitoredInput, 2);
+    EXPECT_EQ(entry.processed.monitoredInput, -1);
     EXPECT_FLOAT_EQ(entry.gain, 0.5F);
-    EXPECT_EQ(entry.monitor, engine::MonitorSource::di);
     EXPECT_TRUE(entry.audible);
-    EXPECT_FALSE(entry.hasTake);
-    EXPECT_EQ(entry.audio, nullptr);
+    EXPECT_EQ(entry.di.audio, nullptr);
+    EXPECT_EQ(entry.processed.audio, nullptr);
+    EXPECT_EQ(entry.di.effects, nullptr);
     EXPECT_DOUBLE_EQ(snapshot->clickBpm, 0.0);
 }
 
@@ -96,7 +123,9 @@ TEST_F(SnapshotBuilderTest, FWI02_PlaysTheProcessedChannelIfRecorded)
     addVoice("v1", 0).addTake(
         {.id = "t1", .diFile = "audio/t1 DI.wav", .wetFile = "audio/t1 bearbeitet.wav"});
 
-    EXPECT_EQ(build()->voices[0].audio, wet);
+    const auto snapshot = build();
+    EXPECT_EQ(snapshot->voices[0].processed.audio, wet);
+    EXPECT_EQ(snapshot->voices[0].di.audio, nullptr);
 }
 
 TEST_F(SnapshotBuilderTest, FWI02_PlaysTheDiChannelWithoutProcessedOne)
@@ -104,34 +133,123 @@ TEST_F(SnapshotBuilderTest, FWI02_PlaysTheDiChannelWithoutProcessedOne)
     const auto di = files.add("audio/t1 DI.wav");
     addVoice("v1", 0).addTake({.id = "t1", .diFile = "audio/t1 DI.wav"});
 
-    EXPECT_EQ(build()->voices[0].audio, di);
+    const auto snapshot = build();
+    EXPECT_EQ(snapshot->voices[0].di.audio, di);
+    EXPECT_EQ(snapshot->voices[0].processed.audio, nullptr);
 }
 
-TEST_F(SnapshotBuilderTest, FFX02_VoiceWithEffectChainPlaysItsDiChannelThroughIt)
+TEST_F(SnapshotBuilderTest, FWI06_MonitoringProcessedHearsTheProcessedInputOnly)
 {
-    const auto di = files.add("audio/t1 DI.wav");
-    files.add("audio/t1 bearbeitet.wav");
-    addVoice("v1", 0).addTake(
-        {.id = "t1", .diFile = "audio/t1 DI.wav", .wetFile = "audio/t1 bearbeitet.wav"});
+    addBothSignals();
+    auto voice = addVoice("v2", 2);
+    voice.setMonitor(engine::MonitorSource::processed);
+    addVoice("v3", 3);
+
+    const auto snapshot = build();
+
+    EXPECT_EQ(snapshot->voices[0].processed.monitoredInput, 1);
+    EXPECT_EQ(snapshot->voices[0].di.monitoredInput, -1);
+    // Without a processed input nothing is heard, as before the second chain.
+    EXPECT_EQ(snapshot->voices[1].processed.monitoredInput, kNoInput);
+    EXPECT_EQ(snapshot->voices[1].di.monitoredInput, -1);
+    EXPECT_EQ(snapshot->voices[2].di.monitoredInput, -1);
+    EXPECT_EQ(snapshot->voices[2].processed.monitoredInput, -1);
+}
+
+TEST_F(SnapshotBuilderTest, FFX01_AsksForTheChainOfBothSignalsOfEveryVoice)
+{
+    addVoice("v1", 0);
     addVoice("v2", 1);
-    const auto chain =
-        std::make_shared<engine::EffectChain>(std::vector<std::shared_ptr<engine::AudioEffect>>{});
+    const auto amp = chain();
+    const auto hall = chain();
     std::vector<std::string> asked;
 
     const auto snapshot = SnapshotBuilder::build(
         project,
         files.source(),
         [this] { return scoreNotes; },
-        [&](const Voice& voice) -> std::shared_ptr<engine::EffectChain>
+        [&](const Voice& voice, Signal signal) -> std::shared_ptr<engine::EffectChain>
         {
-            asked.push_back(voice.id());
-            return voice.id() == "v1" ? chain : nullptr;
+            asked.push_back(voice.id() + (signal == Signal::di ? " DI" : " bearbeitet"));
+            if (voice.id() != "v1")
+                return nullptr;
+            return signal == Signal::di ? amp : hall;
         });
 
-    EXPECT_EQ(asked, (std::vector<std::string>{"v1", "v2"}));
-    EXPECT_EQ(snapshot->voices[0].effects, chain);
-    EXPECT_EQ(snapshot->voices[0].audio, di);
-    EXPECT_EQ(snapshot->voices[1].effects, nullptr);
+    EXPECT_EQ(asked, (std::vector<std::string>{"v1 DI", "v1 bearbeitet", "v2 DI", "v2 bearbeitet"}));
+    EXPECT_EQ(snapshot->voices[0].di.effects, amp);
+    EXPECT_EQ(snapshot->voices[0].processed.effects, hall);
+    EXPECT_EQ(snapshot->voices[1].di.effects, nullptr);
+    EXPECT_EQ(snapshot->voices[1].processed.effects, nullptr);
+}
+
+TEST_F(SnapshotBuilderTest, FFX02_DiChainMakesTheProcessedSoundFromTheDi)
+{
+    const auto di = files.add("audio/t1 DI.wav");
+    files.add("audio/t1 bearbeitet.wav");
+    addBothSignals();
+
+    const auto snapshot = buildWithChains(chain(), nullptr);
+    const auto& voice = snapshot->voices[0];
+
+    EXPECT_EQ(voice.di.audio, di);
+    EXPECT_EQ(voice.processed.audio, nullptr);
+    EXPECT_EQ(voice.di.monitoredInput, 0);
+    EXPECT_EQ(voice.processed.monitoredInput, -1);
+}
+
+TEST_F(SnapshotBuilderTest, FFX02_ProcessedChainRunsOnTheProcessedSignal)
+{
+    files.add("audio/t1 DI.wav");
+    const auto wet = files.add("audio/t1 bearbeitet.wav");
+    addBothSignals();
+
+    const auto snapshot = buildWithChains(nullptr, chain());
+    const auto& voice = snapshot->voices[0];
+
+    EXPECT_EQ(voice.di.audio, nullptr);
+    EXPECT_EQ(voice.processed.audio, wet);
+    EXPECT_EQ(voice.di.monitoredInput, -1);
+    EXPECT_EQ(voice.processed.monitoredInput, 1);
+}
+
+TEST_F(SnapshotBuilderTest, FFX02_WithBothChainsBothSignalsAreHeard)
+{
+    const auto di = files.add("audio/t1 DI.wav");
+    const auto wet = files.add("audio/t1 bearbeitet.wav");
+    addBothSignals();
+
+    const auto snapshot = buildWithChains(chain(), chain());
+    const auto& voice = snapshot->voices[0];
+
+    EXPECT_EQ(voice.di.audio, di);
+    EXPECT_EQ(voice.processed.audio, wet);
+    EXPECT_EQ(voice.di.monitoredInput, 0);
+    EXPECT_EQ(voice.processed.monitoredInput, 1);
+}
+
+TEST_F(SnapshotBuilderTest, FFX02_ProcessedChainWithoutProcessedTakePlaysTheDi)
+{
+    const auto di = files.add("audio/t1 DI.wav");
+    addVoice("v1", 0).addTake({.id = "t1", .diFile = "audio/t1 DI.wav"});
+
+    const auto snapshot = buildWithChains(nullptr, chain());
+    const auto& voice = snapshot->voices[0];
+
+    EXPECT_EQ(voice.di.audio, di);
+    EXPECT_EQ(voice.processed.audio, nullptr);
+}
+
+TEST_F(SnapshotBuilderTest, FFX02_MonitoringDiHearsTheDiInputThroughTheDiChainOnly)
+{
+    addBothSignals();
+    project.voice(0).setMonitor(engine::MonitorSource::di);
+
+    const auto snapshot = buildWithChains(chain(), chain());
+    const auto& voice = snapshot->voices[0];
+
+    EXPECT_EQ(voice.di.monitoredInput, 0);
+    EXPECT_EQ(voice.processed.monitoredInput, -1);
 }
 
 TEST_F(SnapshotBuilderTest, FPJ03_MissingTakeFilePlaysNothing)
@@ -140,8 +258,7 @@ TEST_F(SnapshotBuilderTest, FPJ03_MissingTakeFilePlaysNothing)
 
     const auto snapshot = build();
 
-    EXPECT_TRUE(snapshot->voices[0].hasTake);
-    EXPECT_EQ(snapshot->voices[0].audio, nullptr);
+    EXPECT_EQ(snapshot->voices[0].di.audio, nullptr);
     EXPECT_EQ(files.requested, std::vector<std::string>{"audio/weg.wav"});
 }
 
@@ -162,7 +279,6 @@ TEST_F(SnapshotBuilderTest, FAU04_CarriesThePositionOfTheActiveTake)
 
     const auto snapshot = build();
 
-    EXPECT_TRUE(snapshot->voices[0].hasTake);
     EXPECT_EQ(snapshot->voices[0].takeStartSample, 48000);
     EXPECT_EQ(snapshot->voices[0].takeLatencyOffsetSamples, 240);
 }

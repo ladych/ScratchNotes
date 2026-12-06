@@ -17,6 +17,14 @@ TEST(EffectChainTextTest, FFX01_WindowTitleNamesTheVoice)
     EXPECT_EQ(effectWindowTitle("Gitarre"), "Effekte · Gitarre");
 }
 
+TEST(EffectChainTextTest, FFX01_HeadingsNameTheSignalOfTheChain)
+{
+    EXPECT_EQ(effectChainHeading(model::Signal::di),
+              "DI-Kette: bearbeitet das DI-Signal, z. B. mit einer Amp-Simulation");
+    EXPECT_EQ(effectChainHeading(model::Signal::processed),
+              "Kette „bearbeitet“: läuft auf dem bearbeiteten Signal");
+}
+
 TEST(EffectChainTextTest, FFX06_MissingPluginsAreMarked)
 {
     EXPECT_EQ(effectRowLabel({.id = "e1", .name = "Amp"}), "Amp");

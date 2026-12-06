@@ -216,13 +216,13 @@ LH = Abschnitt im Lastenheft.
 
 ### 5.11 Effektkette und Plugin-Host (AP12, ergänzt 04.12.2026)
 
-Jede Stimme kann eine Kette von VST3- oder VST2-Plugins haben, etwa eine Amp-Simulation. Die Kette macht aus dem DI-Signal das bearbeitete Signal; die Aufnahme bleibt roh, damit die Notenerkennung unverändert auf dem DI arbeitet.
+Jede Stimme hat zwei Ketten von VST3- oder VST2-Plugins: eine für das DI-Signal (etwa eine Amp-Simulation) und eine für das bearbeitete Signal (ergänzt 06.12.2026, Issue #53). Die Aufnahme bleibt roh, damit die Notenerkennung unverändert auf dem DI arbeitet.
 
 | ID | Anforderung | Priorität |
 | --- | --- | --- |
-| F-FX-01 | Effektkette je Stimme: Plugins hinzufügen, entfernen, umsortieren, einzeln umgehen (Bypass); rückgängig machbar | Muss (v1.0) |
-| F-FX-02 | Die Kette bearbeitet das DI-Signal: Wiedergabe spielt die DI-Datei durch die Kette statt der bearbeitet-Datei; Mithören „bearbeitet“ führt den DI-Eingang live durch die Kette; Ausgabe stereo | Muss (v1.0) |
-| F-FX-03 | Latenzausgleich: bei der Wiedergabe wird die Latenz der Plugins ausgeglichen; beim Mithören wird sie angezeigt | Muss (v1.0) |
+| F-FX-01 | Zwei Effektketten je Stimme, DI und bearbeitet: Plugins hinzufügen, entfernen, umsortieren, einzeln umgehen (Bypass); rückgängig machbar | Muss (v1.0) |
+| F-FX-02 | Jedes Signal läuft durch seine Kette (Aufnahme bei der Wiedergabe, Eingang beim Mithören), Ausgabe stereo. Zu hören ist: ohne Ketten wie F-WI-02; nur DI-Kette: DI durch die Kette statt der bearbeitet-Datei bzw. des bearbeiteten Eingangs; nur Kette „bearbeitet“: das bearbeitete Signal durch die Kette (ohne bearbeitet-Datei die DI-Datei ohne Kette); beide Ketten: beide Signale gemischt. Mithören „DI“ führt den DI-Eingang durch die DI-Kette | Muss (v1.0) |
+| F-FX-03 | Latenzausgleich je Kette: bei der Wiedergabe wird die Latenz der Plugins ausgeglichen; beim Mithören wird sie angezeigt | Muss (v1.0) |
 | F-FX-04 | VST3-Plugins suchen (Windows, Linux); Liste bekannter Plugins wird gespeichert; ein beim Suchen abstürzendes Plugin beendet nur den Hilfsprozess der Suche (Issue #45) und wird als fehlerhaft markiert | Muss (v1.0) |
 | F-FX-05 | Plugin-Editor in eigenem Fenster | Muss (v1.0) |
 | F-FX-06 | Kette und Plugin-Zustände werden im Projekt gespeichert; ein auf dem Rechner fehlendes Plugin wird übersprungen, sein Eintrag und Zustand bleiben erhalten | Muss (v1.0) |

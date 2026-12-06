@@ -1,5 +1,7 @@
 #include "engine/AudioEngine.h"
 
+#include <initializer_list>
+
 namespace snotes::engine
 {
 
@@ -11,8 +13,9 @@ void AudioEngine::prepare(double sampleRate)
     // The device is not running yet, so the audio thread does not process the effects meanwhile.
     if (const ProjectSnapshot* const snapshot = parts_.snapshots.acquire(); snapshot != nullptr)
         for (const auto& voice : snapshot->voices)
-            if (voice.effects)
-                voice.effects->prepare(sampleRate);
+            for (const auto* signal : {&voice.di, &voice.processed})
+                if (signal->effects)
+                    signal->effects->prepare(sampleRate);
 }
 
 void AudioEngine::process(
