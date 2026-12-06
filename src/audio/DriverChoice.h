@@ -20,8 +20,12 @@ struct DriverDevices
 /// JACK) gives small buffers, ALSA's "default" device often only 512 samples and more. Types the list does
 /// not know follow in their given order. Types without an input device can only play, not record (F-AU-01),
 /// so they follow all types with inputs. failedType, whose chosen device just failed, comes last: its other
-/// devices are the last resort (another ASIO driver is rarely a good replacement).
+/// devices are the last resort (another ASIO driver is rarely a good replacement). With failedTypeBusy
+/// (another program holds the chosen device) failedType is left out: its other devices mostly lead to the
+/// same busy hardware, and ALSA's "default" device through PipeWire then waits forever in snd_pcm_prepare and
+/// freezes the program.
 [[nodiscard]] std::vector<std::string> driverTypesByPreference(const std::vector<DriverDevices>& drivers,
-                                                               std::string_view failedType = {});
+                                                               std::string_view failedType = {},
+                                                               bool failedTypeBusy = false);
 
 } // namespace snotes::audio

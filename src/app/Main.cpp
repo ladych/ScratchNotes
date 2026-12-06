@@ -72,6 +72,7 @@ public:
         composition_->setDialogParent(mainWindow_.get());
         composition_->setTitleSink([window = mainWindow_.get()](const juce::String& title)
                                    { window->setName(title); });
+        composition_->checkAudioDevice();
     }
 
     void shutdown() override

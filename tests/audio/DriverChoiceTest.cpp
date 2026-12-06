@@ -55,6 +55,16 @@ TEST(DriverChoiceTest, Q09_UnpluggedAlsaDeviceFallsBackToAnotherAlsaDeviceLast)
     EXPECT_EQ(driverTypesByPreference(linux, "ALSA"), (Types{"ALSA"}));
 }
 
+TEST(DriverChoiceTest, FAO03_ABusyAlsaDeviceDoesNotFallBackToAnotherAlsaDevice)
+{
+    // UR44C held by another program: "default" goes through PipeWire to the same card and would hang.
+    const std::vector<DriverDevices> linux{
+        {.type = "ALSA", .inputs = {"default"}, .outputs = {"default", "Steinberg UR44C"}},
+        {.type = "JACK", .inputs = {"system"}, .outputs = {"system"}}};
+    EXPECT_EQ(driverTypesByPreference(linux, "ALSA", true), (Types{"JACK"}));
+    EXPECT_EQ(driverTypesByPreference({linux.front()}, "ALSA", true), Types{});
+}
+
 TEST(DriverChoiceTest, FAO02_LinuxPrefersARunningJackServerToAlsa)
 {
     const std::vector<DriverDevices> linux{{.type = "ALSA", .inputs = {"default"}, .outputs = {"default"}},

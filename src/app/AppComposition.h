@@ -70,6 +70,9 @@ public:
     [[nodiscard]] MainMenu& mainMenu() { return mainMenu_; }
     /// Component the dialogs are centred on.
     void setDialogParent(juce::Component* parent) { dialogParent_ = parent; }
+    /// Without an open audio device, asks whether to open the audio settings, go on without audio or quit
+    /// (F-AO-03). Call once the main window is shown.
+    void checkAudioDevice();
     /// Shows the window title with the project name.
     void setTitleSink(JuceDocumentView::TitleSink sink) { documentView_.setTitleSink(std::move(sink)); }
     /// Quits unless the user cancels the question for unsaved changes (F-PJ-02).

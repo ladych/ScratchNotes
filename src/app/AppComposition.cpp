@@ -5,6 +5,7 @@
 
 #include "app/Dialogs.h"
 #include "app/MainComponent.h"
+#include "i18n/Translate.h"
 #include "io/Utf8Path.h"
 #include "model/Project.h"
 #include "model/ProjectFactory.h"
@@ -352,6 +353,32 @@ std::vector<std::string> AppComposition::inputNames()
 void AppComposition::showAudioSettings()
 {
     showAudioSettingsDialog(deviceManager_, dialogParent_);
+}
+
+void AppComposition::checkAudioDevice()
+{
+    const auto info = deviceInfo();
+    if (info.open)
+        return;
+    // AlertWindow button results for three buttons: first = 1, second = 2, third = 0.
+    constexpr int kSettings = 1;
+    constexpr int kQuit = 0;
+    auto options = juce::MessageBoxOptions()
+                       .withIconType(juce::MessageBoxIconType::WarningIcon)
+                       .withTitle(i18n::trJuce("No audio device"))
+                       .withMessage(juce::String::fromUTF8(ui::audioProblemText(info).c_str()))
+                       .withButton(i18n::trJuce("Audio settings..."))
+                       .withButton(i18n::trJuce("Continue without audio"))
+                       .withButton(i18n::trJuce("Quit"))
+                       .withAssociatedComponent(dialogParent_);
+    juce::AlertWindow::showAsync(options,
+                                 [this](int result)
+                                 {
+                                     if (result == kSettings)
+                                         showAudioSettings();
+                                     else if (result == kQuit)
+                                         requestQuit();
+                                 });
 }
 
 void AppComposition::showLatency()

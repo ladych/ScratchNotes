@@ -124,7 +124,8 @@ void AudioDeviceSupervisor::reopen()
 void AudioDeviceSupervisor::openFallback(const juce::String& failedType)
 {
     // Not "explicit" (false): the chosen device stays the saved one.
-    for (const auto& type : audio::driverTypesByPreference(drivers(), failedType.toStdString()))
+    const bool busy = !failedDevice_.empty() && ui::isDeviceBusy(failedType_, failure_);
+    for (const auto& type : audio::driverTypesByPreference(drivers(), failedType.toStdString(), busy))
     {
         const auto typeName = juce::String::fromUTF8(type.c_str());
         deviceManager_.setCurrentAudioDeviceType(typeName, false);
