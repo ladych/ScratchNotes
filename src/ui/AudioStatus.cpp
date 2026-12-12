@@ -2,6 +2,7 @@
 
 #include "i18n/Translate.h"
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 
@@ -25,6 +26,35 @@ std::string formatMs(double milliseconds)
 double samplesToMs(int samples, const AudioDeviceInfo& info)
 {
     return (samples > 0 ? samples : info.bufferSize) * kMsPerSecond / info.sampleRate;
+}
+
+/// " | XRuns: 3 | Slow callbacks: 1", the slow callbacks only if there are any.
+std::string dropoutText(const AudioDeviceInfo& info)
+{
+    const char* xruns = i18n::marked(" | XRuns: %1");
+    const char* slow = i18n::marked(" | Slow callbacks: %1");
+    if (info.sinceRecording)
+    {
+        xruns = i18n::marked(" | XRuns since recording start: %1");
+        slow = i18n::marked(" | Slow callbacks since recording start: %1");
+    }
+    std::string text;
+    if (info.xruns >= 0)
+        text = i18n::tr(xruns, std::to_string(info.xruns));
+    if (info.slowCallbacks > 0)
+        text += i18n::tr(slow, std::to_string(info.slowCallbacks));
+    return text;
+}
+
+/// " | CPU 12 % (peak 30 %)" once the load is measured.
+std::string loadText(const AudioDeviceInfo& info)
+{
+    if (info.loadMean < 0.0)
+        return {};
+    constexpr double kPercent = 100.0;
+    return i18n::tr(" | CPU %1 % (peak %2 %)",
+                    std::to_string(std::llround(info.loadMean * kPercent)),
+                    std::to_string(std::llround(info.loadPeak * kPercent)));
 }
 
 std::string latencyText(const AudioDeviceInfo& info)
@@ -115,9 +145,7 @@ std::string audioStatusText(const AudioDeviceInfo& info)
         replaced = i18n::tr("Replacing %1 | ", info.replacedDevice);
     if (!info.failedDevice.empty())
         replaced = failureText(info) + " | ";
-    std::string xruns;
-    if (info.xruns >= 0)
-        xruns = i18n::tr(" | XRuns: %1", std::to_string(info.xruns));
+    const auto xruns = dropoutText(info) + loadText(info);
     const double bufferMs = info.bufferSize * kMsPerSecond / info.sampleRate;
     return warning + replaced + info.driver + " | " + info.device + " | " +
            i18n::tr("%1 Hz | Buffer %2 (%3) | ",
@@ -125,6 +153,28 @@ std::string audioStatusText(const AudioDeviceInfo& info)
                     std::to_string(info.bufferSize),
                     formatMs(bufferMs)) +
            latencyText(info) + " | " + channelText(info) + xruns;
+}
+
+void DropoutCounter::update(AudioDeviceInfo& info, bool recording)
+{
+    if (recording && !recording_)
+    {
+        xrunsAtStart_ = std::max(info.xruns, 0);
+        slowAtStart_ = info.slowCallbacks;
+    }
+    recording_ = recording;
+    if (!recording)
+        return;
+    // A reopened device counts from zero again.
+    if (info.xruns < xrunsAtStart_)
+        xrunsAtStart_ = 0;
+    // A driver without a count stays at -1.
+    if (info.slowCallbacks < slowAtStart_)
+        slowAtStart_ = 0;
+    if (info.xruns > 0)
+        info.xruns -= xrunsAtStart_;
+    info.slowCallbacks -= slowAtStart_;
+    info.sinceRecording = true;
 }
 
 } // namespace snotes::ui

@@ -4,6 +4,7 @@ add_library(snotes_core STATIC
     audio/DriverChoice.cpp
     engine/AudioEngine.cpp
     engine/AudioRingBuffer.cpp
+    engine/CallbackLoad.cpp
     engine/ClickTrack.cpp
     engine/EffectChain.cpp
     engine/InputMeter.cpp

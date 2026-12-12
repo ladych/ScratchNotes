@@ -191,5 +191,90 @@ TEST(AudioStatusTest, FAO03_NamesTheBusyDeviceAFallbackReplaces)
         0U);
 }
 
+TEST(AudioStatusTest, Q03_ShowsSlowCallbacksOnlyIfThereAreAny)
+{
+    auto info = jack128();
+    info.xruns = 0;
+    EXPECT_EQ(audioStatusText(info).find("Callbacks"), std::string::npos);
+    info.slowCallbacks = 2;
+    EXPECT_TRUE(audioStatusText(info).ends_with("| XRuns: 0 | Zu langsame Callbacks: 2"));
+    info.xruns = -1;
+    EXPECT_TRUE(audioStatusText(info).ends_with("2 Ausgänge | Zu langsame Callbacks: 2"));
+}
+
+TEST(AudioStatusTest, Q03_ShowsTheCallbackLoadOnceMeasured)
+{
+    auto info = jack128();
+    info.xruns = 0;
+    info.loadMean = 0.124;
+    info.loadPeak = 0.305;
+    EXPECT_TRUE(audioStatusText(info).ends_with("| XRuns: 0 | CPU 12 % (Spitze 31 %)"));
+}
+
+TEST(AudioStatusTest, Q03_NamesCountsSinceTheRecordingStarted)
+{
+    auto info = jack128();
+    info.xruns = 1;
+    info.slowCallbacks = 2;
+    info.sinceRecording = true;
+    EXPECT_TRUE(audioStatusText(info).ends_with(
+        "| XRuns seit Aufnahmestart: 1 | Zu langsame Callbacks seit Aufnahmestart: 2"));
+}
+
+TEST(AudioStatusTest, Q03_CountsDropoutsFromTheStartOfTheRecording)
+{
+    DropoutCounter counter;
+    auto info = jack128();
+    info.xruns = 5;
+    info.slowCallbacks = 3;
+    counter.update(info, false);
+    EXPECT_EQ(info.xruns, 5);
+    EXPECT_FALSE(info.sinceRecording);
+
+    counter.update(info, true);
+    EXPECT_EQ(info.xruns, 0);
+    EXPECT_EQ(info.slowCallbacks, 0);
+    EXPECT_TRUE(info.sinceRecording);
+
+    info = jack128();
+    info.xruns = 7;
+    info.slowCallbacks = 4;
+    counter.update(info, true);
+    EXPECT_EQ(info.xruns, 2);
+    EXPECT_EQ(info.slowCallbacks, 1);
+
+    info = jack128();
+    info.xruns = 7;
+    info.slowCallbacks = 4;
+    counter.update(info, false);
+    EXPECT_EQ(info.xruns, 7);
+    EXPECT_FALSE(info.sinceRecording);
+}
+
+TEST(AudioStatusTest, Q03_AReopenedDeviceCountsFromZero)
+{
+    DropoutCounter counter;
+    auto info = jack128();
+    info.xruns = 5;
+    info.slowCallbacks = 3;
+    counter.update(info, true);
+
+    info = jack128();
+    info.xruns = 1;
+    info.slowCallbacks = 2;
+    counter.update(info, true);
+    EXPECT_EQ(info.xruns, 1);
+    EXPECT_EQ(info.slowCallbacks, 2);
+}
+
+TEST(AudioStatusTest, Q03_ADriverWithoutCountStaysWithoutCount)
+{
+    DropoutCounter counter;
+    auto info = jack128();
+    counter.update(info, true);
+    counter.update(info, true);
+    EXPECT_EQ(info.xruns, -1);
+}
+
 } // namespace
 } // namespace snotes::ui
