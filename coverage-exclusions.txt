@@ -43,3 +43,5 @@ src/app/EffectWindows.h         # JUCE windows of the effect chains and plugin e
 src/app/EffectWindows.cpp       # JUCE windows of the effect chains and plugin editors; edits via ui::EffectRack, texts from ui/EffectChainText
 src/app/PluginScanWorker.h      # JUCE helper process of the plugin search (ChildProcessWorker/Coordinator), no logic
 src/app/PluginScanWorker.cpp    # JUCE helper process of the plugin search (ChildProcessWorker/Coordinator), no logic
+src/app/PdfPrinter.h            # JUCE graphics context drawing Drawables into notation::PdfDocument (tested), no decisions
+src/app/PdfPrinter.cpp          # JUCE graphics context drawing Drawables into notation::PdfDocument (tested), no decisions

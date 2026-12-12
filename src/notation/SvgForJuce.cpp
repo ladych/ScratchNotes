@@ -145,6 +145,13 @@ void place(juce::XmlElement& text, const Placement& placement)
     {
         auto* element = open.back();
         open.pop_back();
+        // The title of a printed page has its position on a tspan.
+        if (element != &text && element->hasAttribute("x"))
+            element->setAttribute("x",
+                                  (placement.scaleX * element->getDoubleAttribute("x")) + placement.offsetX);
+        if (element != &text && element->hasAttribute("y"))
+            element->setAttribute("y",
+                                  (placement.scaleY * element->getDoubleAttribute("y")) + placement.offsetY);
         if (element->hasAttribute("font-size"))
             element->setAttribute(
                 "font-size",

@@ -31,6 +31,7 @@ add_executable(snotes_tests
     model/SnapshotBuilderTest.cpp
     model/TreeChangeListenerTest.cpp
     model/UuidGeneratorTest.cpp
+    notation/PdfDocumentTest.cpp
     notation/ScoreRendererTest.cpp
     notation/MusicXmlTest.cpp
     notation/ScoreMidiTest.cpp

@@ -19,6 +19,7 @@ namespace
 {
 
 using ::testing::HasSubstr;
+using ::testing::Not;
 
 const tab::Fretboard kGuitar{.strings = {40, 45, 50, 55, 59, 64}, .frets = 24};
 
@@ -468,6 +469,53 @@ TEST(MusicXmlTest, FNA01_VerovioDrawsTheScore)
     // Only the staff of notes shows the number of the triplet.
     EXPECT_NE(svg.find("class=\"tupletNum"), std::string::npos);
     EXPECT_EQ(svg.find("class=\"tupletNum"), svg.rfind("class=\"tupletNum"));
+}
+
+TEST(MusicXmlTest, FEX03_TheTitleComesBeforeTheParts)
+{
+    const auto score = guitarScore({openLowE(0, 4)}, 0, 2);
+
+    const auto titled = withTitle(withTitle(toMusicXml(score), "Alt"), "Riff <1> & Ä");
+
+    EXPECT_THAT(titled, HasSubstr("<!DOCTYPE score-partwise"));
+    EXPECT_THAT(titled,
+                HasSubstr("<score-partwise version=\"4.0\">\n  <movement-title>Riff &lt;1&gt; &amp; &#196;</"
+                          "movement-title>\n  <part-list>"));
+    EXPECT_THAT(titled, Not(HasSubstr("Alt")));
+    EXPECT_THAT(titled, HasSubstr("id=\"n0_4_0_1_0_40_0\""));
+}
+
+TEST(MusicXmlTest, FEX03_TheTitleFollowsTheWork)
+{
+    const auto titled = withTitle("<score-partwise><work/><part-list/></score-partwise>", "Riff");
+
+    EXPECT_THAT(titled, HasSubstr("<work/>\n  <movement-title>Riff</movement-title>\n  <part-list/>"));
+    EXPECT_THAT(withTitle("<score-partwise/>", "Riff"), HasSubstr("<movement-title>Riff</movement-title>"));
+}
+
+TEST(MusicXmlTest, FEX03_TextThatIsNoScoreGetsNoTitle)
+{
+    EXPECT_EQ(withTitle("keine Noten", "Riff"), "keine Noten");
+    EXPECT_EQ(withTitle("<score-timewise/>", "Riff"), "<score-timewise/>");
+}
+
+TEST(MusicXmlTest, FEX03_VerovioPrintsTheTitleOnA4Pages)
+{
+    std::vector<ScoreEvent> events;
+    for (int beat = 0; beat < 320; ++beat)
+        events.push_back(openLowE(beat * 12, 12));
+    const auto score = guitarScore(events, 0, 80);
+    ScoreRenderer renderer{SNOTES_VEROVIO_DATA_DIR};
+    renderer.setPrintPages();
+
+    const auto pages = renderer.load(withTitle(toMusicXml(score), "Riff"));
+
+    ASSERT_GT(pages.value_or(0), 1);
+    const auto first = renderer.page(1);
+    EXPECT_THAT(first, HasSubstr("width=\"2100px\" height=\"2970px\""));
+    EXPECT_THAT(first, HasSubstr("class=\"pgHead"));
+    EXPECT_THAT(first, HasSubstr(">Riff<"));
+    EXPECT_THAT(renderer.page(2), HasSubstr("height=\"2970px\""));
 }
 
 } // namespace

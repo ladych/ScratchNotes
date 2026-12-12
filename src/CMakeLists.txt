@@ -33,6 +33,7 @@ add_library(snotes_core STATIC
     model/TreeNode.cpp
     model/UuidGenerator.cpp
     notation/MusicXml.cpp
+    notation/PdfDocument.cpp
     notation/Score.cpp
     notation/ScoreMidi.cpp
     notation/ScoreRenderer.cpp
@@ -107,6 +108,7 @@ set(SNOTES_APP_SOURCES
     app/LatencyDialog.cpp
     app/MainComponent.cpp
     app/MainMenu.cpp
+    app/PdfPrinter.cpp
     app/PluginScanWorker.cpp
     app/ScoreView.cpp
     app/TrackView.cpp

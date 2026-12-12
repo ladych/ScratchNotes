@@ -22,6 +22,12 @@ void ScoreRenderer::setPageWidth(int width)
     toolkit_->SetOptions(R"({"pageWidth": )" + std::to_string(width) + "}");
 }
 
+void ScoreRenderer::setPrintPages()
+{
+    toolkit_->SetOptions(
+        R"({"pageWidth": 2100, "pageHeight": 2970, "adjustPageHeight": false, "header": "auto"})");
+}
+
 ScoreRenderer::~ScoreRenderer() = default;
 
 std::string ScoreRenderer::version() const
