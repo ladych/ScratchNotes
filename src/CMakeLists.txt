@@ -122,6 +122,7 @@ juce_add_gui_app(ScratchNotes
     PRODUCT_NAME "Scratch Notes"
     COMPANY_NAME "ladych"
     VERSION ${PROJECT_VERSION}
+    ICON_BIG "${PROJECT_SOURCE_DIR}/resources/Icon/ScratchNotes.png"
 )
 
 target_sources(ScratchNotes PRIVATE ${SNOTES_APP_SOURCES})

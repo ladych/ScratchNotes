@@ -1,0 +1,4 @@
+#!/bin/sh
+# Starts the program inside the AppImage; ONNX Runtime and the Verovio fonts lie next to it.
+here="$(dirname "$(readlink -f "$0")")"
+exec "$here/usr/lib/scratchnotes/Scratch Notes" "$@"
