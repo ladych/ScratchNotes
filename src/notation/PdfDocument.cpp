@@ -50,8 +50,8 @@ std::string deflate(const std::string& text)
 std::string textString(const std::string& utf8)
 {
     std::string hex = "<FEFF";
-    const auto utf16 = juce::String::fromUTF8(utf8.c_str()).toUTF16();
-    for (auto pointer = utf16; *pointer != 0; ++pointer)
+    const auto text = juce::String::fromUTF8(utf8.c_str());
+    for (auto pointer = text.toUTF16(); *pointer != 0; ++pointer)
         hex += juce::String::toHexString(static_cast<int>(*pointer))
                    .paddedLeft('0', 4)
                    .toUpperCase()
