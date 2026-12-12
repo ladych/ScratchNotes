@@ -35,6 +35,40 @@ Column column(const Shape& shape, std::size_t strings, bool grace)
     return cells;
 }
 
+/// The previous pitch of a note slid to: the last grace note or the event before it; none if that is no
+/// single note.
+std::optional<int> slidFrom(const std::vector<rhythm::QuantizedEvent>& events, std::size_t index)
+{
+    const auto single = [](const std::vector<int>& pitches)
+    { return pitches.size() == 1 ? std::optional<int>{pitches.front()} : std::nullopt; };
+    const auto& graces = events[index].graces;
+    if (!graces.empty())
+        return single(graces.back());
+    if (index == 0)
+        return std::nullopt;
+    return single(events[index - 1].pitches);
+}
+
+/// Bends as "7b9" ("7b9r7" with release) and slides as "/9" or "\\5" (F-TX-11).
+void markTechnique(Column& cells,
+                   const Shape& shape,
+                   const rhythm::QuantizedEvent& event,
+                   std::optional<int> previousPitch)
+{
+    if (shape.size() != 1 || shape.front().string == Placement::kUnplayable)
+        return;
+    const auto& technique = event.technique;
+    auto& cell = cells[static_cast<std::size_t>(shape.front().string)];
+    if (technique.bend > 0)
+    {
+        cell += "b" + std::to_string(shape.front().fret + technique.bend);
+        if (technique.release)
+            cell += "r" + std::to_string(shape.front().fret);
+    }
+    if (technique.slide && previousPitch)
+        cell.insert(0, event.pitches.front() > *previousPitch ? "/" : "\\");
+}
+
 double beats(const rhythm::Fraction& fraction)
 {
     return static_cast<double>(fraction.numerator()) / static_cast<double>(fraction.denominator());
@@ -143,7 +177,8 @@ std::string tabText(const std::vector<rhythm::QuantizedEvent>& events,
         }
         const auto distance =
             index + 1 < events.size() ? events[index + 1].position - event.position : event.duration;
-        const auto cells = column(tabs[index].notes, strings, false);
+        auto cells = column(tabs[index].notes, strings, false);
+        markTechnique(cells, tabs[index].notes, event, slidFrom(events, index));
         const auto dashes =
             std::min(kMostDashes, static_cast<int>(std::lround(beats(distance) * kDashesPerBeat)));
         append(systems, cells, std::max(widthOf(cells), dashes));

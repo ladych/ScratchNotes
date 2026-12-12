@@ -59,6 +59,7 @@ add_library(snotes_core STATIC
     transcription/OnnxRuntime.cpp
     transcription/PitchAnalysis.cpp
     transcription/Resampler.cpp
+    transcription/Techniques.cpp
     transcription/Transcriber.cpp
     ui/AboutInfo.cpp
     ui/AudioStatus.cpp

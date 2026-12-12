@@ -56,6 +56,7 @@ add_executable(snotes_tests
     transcription/PitchAnalysisTest.cpp
     transcription/ReferenceData.cpp
     transcription/ResamplerTest.cpp
+    transcription/TechniquesTest.cpp
     transcription/TranscriberTest.cpp
     ui/AboutInfoTest.cpp
     ui/AudioStatusTest.cpp

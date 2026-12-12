@@ -191,6 +191,112 @@ TEST(TablatureTest, FTB03_AStringThatCannotPlayThePitchIsIgnored)
     EXPECT_EQ(chord.front()[1], at(2, 7));
 }
 
+rhythm::QuantizedEvent single(double seconds, int pitch, transcription::Technique technique = {})
+{
+    rhythm::QuantizedEvent event;
+    event.seconds = seconds;
+    event.pitches = {pitch};
+    event.technique = technique;
+    return event;
+}
+
+TEST(TablatureTest, FTX11_ASlideStaysOnTheStringOfItsFirstNote)
+{
+    // A3 on the G string 2, then E4 slid to: the B string 5 would be closer, but the slide needs the G
+    // string.
+    const auto tabs = tabulate({single(0.0, 57), single(0.3, 64, {.slide = true})}, kGuitar);
+
+    EXPECT_EQ(tabs[0].notes, (Shape{at(3, 2)}));
+    EXPECT_EQ(tabs[1].notes, (Shape{at(3, 9)}));
+}
+
+TEST(TablatureTest, FTX11_ASlideFromAnOpenStringMovesBothNotes)
+{
+    // D3 is the open D string; sliding to F#3 both go to the A string, 5 to 9.
+    const auto tabs = tabulate({single(0.0, 50), single(0.3, 54, {.slide = true})}, kGuitar);
+
+    EXPECT_EQ(tabs[0].notes, (Shape{at(1, 5)}));
+    EXPECT_EQ(tabs[1].notes, (Shape{at(1, 9)}));
+}
+
+TEST(TablatureTest, FTX11_ASlideFromAFixedNoteOrAChordStays)
+{
+    const auto fixed = tabulate({single(0.0, 50), single(0.3, 54, {.slide = true})}, kGuitar, {{2}});
+    EXPECT_EQ(fixed[0].notes, (Shape{at(2, 0)}));
+    EXPECT_EQ(fixed[1].notes, (Shape{at(2, 4)}));
+    // A fixed first note on a fret takes the second one along.
+    const auto fixedFretted = tabulate({single(0.0, 57), single(0.3, 64, {.slide = true})}, kGuitar, {{2}});
+    EXPECT_EQ(fixedFretted[1].notes, (Shape{at(2, 14)}));
+
+    auto chord = single(0.0, 45);
+    chord.pitches = {45, 52};
+    const auto fromChord = tabulate({chord, single(0.3, 54, {.slide = true})}, kGuitar);
+    EXPECT_EQ(fromChord[1].notes, tabulate({chord, single(0.3, 54)}, kGuitar)[1].notes);
+    // A slide as the first event, or a fixed one, has nothing to follow.
+    EXPECT_EQ(tabulate({single(0.0, 54, {.slide = true})}, kGuitar)[0].notes, (Shape{at(2, 4)}));
+    EXPECT_EQ(tabulate({single(0.0, 50), single(0.3, 54, {.slide = true})}, kGuitar, {{}, {1}})[1].notes,
+              (Shape{at(1, 9)}));
+}
+
+TEST(TablatureTest, FTX11_ANoteOffTheFretboardDoesNotSlide)
+{
+    const Fretboard shortNeck{.strings = {40, 45}, .frets = 5};
+
+    const auto tabs = tabulate({single(0.0, 44), single(0.3, 60, {.slide = true})}, shortNeck);
+
+    EXPECT_EQ(tabs[0].notes, (Shape{at(0, 4)}));
+    EXPECT_EQ(tabs[1].notes, (Shape{kUnplayable}));
+}
+
+TEST(TablatureTest, FTX11_ASlideNeedsBothNotesOnTheNeck)
+{
+    const Fretboard shortNeck{.strings = {40, 45}, .frets = 5};
+    // E2 open, slid to A2: both on the low string (1 to 5) since A2 is open on the A string.
+    const auto tabs = tabulate({single(0.0, 41), single(0.3, 45, {.slide = true})}, shortNeck);
+    EXPECT_EQ(tabs[0].notes, (Shape{at(0, 1)}));
+    EXPECT_EQ(tabs[1].notes, (Shape{at(0, 5)}));
+    // F2 to D3: D3 only fits the A string at 5, F2 not there; nothing moves.
+    const auto apart = tabulate({single(0.0, 41), single(0.3, 50, {.slide = true})}, shortNeck);
+    EXPECT_EQ(apart[0].notes, (Shape{at(0, 1)}));
+    EXPECT_EQ(apart[1].notes, (Shape{at(1, 5)}));
+    // From or to an unplayable note, or to a chord, nothing moves either.
+    const auto fromNowhere = tabulate({single(0.0, 80), single(0.3, 46, {.slide = true})}, shortNeck);
+    EXPECT_EQ(fromNowhere[1].notes, (Shape{at(1, 1)}));
+    const auto toNowhere = tabulate({single(0.0, 41), single(0.3, 80, {.slide = true})}, shortNeck);
+    EXPECT_EQ(toNowhere[0].notes, (Shape{at(0, 1)}));
+    auto chord = single(0.3, 46, {.slide = true});
+    chord.pitches = {41, 46};
+    const auto toChord = tabulate({single(0.0, 41), chord}, shortNeck);
+    EXPECT_EQ(toChord[1].notes, (Shape{at(0, 1), at(1, 1)}));
+}
+
+TEST(TablatureTest, FTX11_ABendOnAChordOrAnUnplayableNoteChangesNothing)
+{
+    auto chord = single(0.0, 55, {.bend = 2});
+    chord.pitches = {50, 55};
+    auto plain = chord;
+    plain.technique = {};
+    EXPECT_EQ(tabulate({chord}, kGuitar)[0].notes, tabulate({plain}, kGuitar)[0].notes);
+    const Fretboard shortNeck{.strings = {40, 45}, .frets = 5};
+    EXPECT_EQ(tabulate({single(0.0, 80, {.bend = 1})}, shortNeck)[0].notes, (Shape{kUnplayable}));
+    // No room to bend on the low string: the open A string stays.
+    EXPECT_EQ(tabulate({single(0.0, 45, {.bend = 1})}, shortNeck)[0].notes, (Shape{at(1, 0)}));
+}
+
+TEST(TablatureTest, FTX11_ABentNoteIsFretted)
+{
+    // G3 would be the open G string; bent it goes to the D string 5.
+    EXPECT_EQ(tabulate({single(0.0, 55, {.bend = 2})}, kGuitar)[0].notes, (Shape{at(2, 5)}));
+    EXPECT_EQ(tabulate({single(0.0, 57, {.bend = 2})}, kGuitar)[0].notes, (Shape{at(3, 2)}));
+    // A fixed string stays; an open string with no other place stays open.
+    EXPECT_EQ(tabulate({single(0.0, 55, {.bend = 2})}, kGuitar, {{3}})[0].notes, (Shape{at(3, 0)}));
+    EXPECT_EQ(tabulate({single(0.0, 40, {.bend = 1})}, kGuitar)[0].notes, (Shape{at(0, 0)}));
+    // There must be a fret to bend to.
+    const Fretboard shortNeck{.strings = {40, 45}, .frets = 6};
+    EXPECT_EQ(tabulate({single(0.0, 45, {.bend = 1})}, shortNeck)[0].notes, (Shape{at(0, 5)}));
+    EXPECT_EQ(tabulate({single(0.0, 45, {.bend = 2})}, shortNeck)[0].notes, (Shape{at(1, 0)}));
+}
+
 TEST(TablatureTest, FTB01_NoEventsNoTablature)
 {
     EXPECT_TRUE(tabulate({}, kGuitar).empty());

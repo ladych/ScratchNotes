@@ -20,7 +20,10 @@ public:
     OnnxPitchModel(OnnxPitchModel&&) = delete;
     OnnxPitchModel& operator=(OnnxPitchModel&&) = delete;
 
-    void run(std::span<const float> window, std::span<float> frames, std::span<float> onsets) override;
+    void run(std::span<const float> window,
+             std::span<float> frames,
+             std::span<float> onsets,
+             std::span<float> contours) override;
 
 private:
     struct Session;

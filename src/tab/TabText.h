@@ -22,7 +22,8 @@ struct BarLines
 
 /// Plain-text tablature to check a fingering by eye (milestone M2): a line per string from the highest one,
 /// labelled with its note, a column per note with more dashes for longer gaps, grace notes in brackets, bar
-/// lines from the meter and four bars per system. tabs belong to events, one each.
+/// lines from the meter and four bars per system, bends as "7b9" ("7b9r7" with release) and slides as "/9"
+/// or "\\5" (F-TX-11). tabs belong to events, one each.
 [[nodiscard]] std::string tabText(const std::vector<rhythm::QuantizedEvent>& events,
                                   const std::vector<EventTab>& tabs,
                                   const Fretboard& fretboard,

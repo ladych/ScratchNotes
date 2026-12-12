@@ -294,11 +294,82 @@ std::vector<Shape> fingering(const std::vector<Chord>& chords, const Fretboard& 
     return result;
 }
 
-std::vector<EventTab> tabulate(const std::vector<rhythm::QuantizedEvent>& events,
-                               const Fretboard& fretboard,
-                               const std::vector<Strings>& strings)
+namespace
+{
+
+/// The fret of a pitch on a string, if it is a fretted note there; a slide needs a finger on both ends.
+std::optional<int> frettedOn(int pitch, int string, const Fretboard& fretboard)
+{
+    const auto fret = pitch - fretboard.strings[static_cast<std::size_t>(string)];
+    if (fret < 1 || fret > fretboard.frets)
+        return std::nullopt;
+    return fret;
+}
+
+/// The strings in the order to try for a technique: the preferred ones first, then the others from the
+/// highest string down, where a note has the lowest fret.
+std::vector<int> stringsToTry(const std::vector<int>& preferred, const Fretboard& fretboard)
+{
+    std::vector<int> strings = preferred;
+    for (auto string = static_cast<int>(fretboard.strings.size()) - 1; string >= 0; --string)
+        if (std::ranges::find(preferred, string) == preferred.end())
+            strings.push_back(string);
+    return strings;
+}
+
+/// A single note slid to from a single note: both go on one string where both are fretted, the one of the
+/// first note if possible. A first note on a fixed string (F-TB-03) stays there.
+void slideOnString(
+    Shape& from, const Chord& fromChord, Shape& to, const Chord& toChord, const Fretboard& fretboard)
+{
+    if (from.size() != 1 || to.size() != 1 || from.front().string == Placement::kUnplayable ||
+        to.front().string == Placement::kUnplayable)
+        return;
+    const auto fromPitch = fromChord.pitches.front();
+    const auto toPitch = toChord.pitches.front();
+    const bool canMoveFrom = fromChord.strings.empty();
+    for (const auto string : stringsToTry({from.front().string, to.front().string}, fretboard))
+    {
+        const auto first = frettedOn(fromPitch, string, fretboard);
+        const auto second = frettedOn(toPitch, string, fretboard);
+        if (!first || !second || (!canMoveFrom && string != from.front().string))
+            continue;
+        from.front() = {.string = string, .fret = *first};
+        to.front() = {.string = string, .fret = *second};
+        return;
+    }
+}
+
+/// A bent note needs a finger on its string and room for the bend: an open string moves to the next string
+/// down where it is fretted.
+void bendOnString(Shape& shape, int pitch, int bend, const Fretboard& fretboard)
+{
+    if (shape.size() != 1 || shape.front().string == Placement::kUnplayable || shape.front().fret > 0)
+        return;
+    for (const auto string : stringsToTry({}, fretboard))
+    {
+        const auto fret = frettedOn(pitch, string, fretboard);
+        if (fret && *fret + bend <= fretboard.frets)
+        {
+            shape.front() = {.string = string, .fret = *fret};
+            return;
+        }
+    }
+}
+
+/// The chords to finger, graces included, with the chords slid to from the chord before them on the same
+/// string and the bent chords (F-TX-11).
+struct Played
 {
     std::vector<Chord> chords;
+    std::vector<std::size_t> slides;
+    std::vector<std::pair<std::size_t, int>> bends;
+};
+
+Played played(const std::vector<rhythm::QuantizedEvent>& events, const std::vector<Strings>& strings)
+{
+    Played result;
+    auto& chords = result.chords;
     for (std::size_t index = 0; index < events.size(); ++index)
     {
         const auto& event = events[index];
@@ -311,8 +382,26 @@ std::vector<EventTab> tabulate(const std::vector<rhythm::QuantizedEvent>& events
         chords.push_back({.seconds = event.seconds, .pitches = event.pitches, .strings = {}});
         if (index < strings.size())
             chords.back().strings = strings[index];
+        if (event.technique.slide && chords.size() > 1 && chords.back().strings.empty())
+            result.slides.push_back(chords.size() - 1);
+        if (event.technique.bend > 0 && chords.back().strings.empty())
+            result.bends.emplace_back(chords.size() - 1, event.technique.bend);
     }
+    return result;
+}
+
+} // namespace
+
+std::vector<EventTab> tabulate(const std::vector<rhythm::QuantizedEvent>& events,
+                               const Fretboard& fretboard,
+                               const std::vector<Strings>& strings)
+{
+    const auto [chords, slides, bends] = played(events, strings);
     auto shapes = fingering(chords, fretboard);
+    for (const auto& [chord, bend] : bends)
+        bendOnString(shapes[chord], chords[chord].pitches.front(), bend, fretboard);
+    for (const auto slide : slides)
+        slideOnString(shapes[slide - 1], chords[slide - 1], shapes[slide], chords[slide], fretboard);
     std::vector<EventTab> result;
     result.reserve(events.size());
     std::size_t next = 0;
