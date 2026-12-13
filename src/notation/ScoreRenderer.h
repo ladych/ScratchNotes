@@ -36,6 +36,10 @@ public:
     /// Pages are as high as their systems need.
     void setPageWidth(int width);
 
+    /// Pages for printing from the next load on (F-EX-03): A4 portrait (2100 x 2970, Verovio's tenths of a
+    /// millimetre), the systems broken across pages, and the title of the MusicXML on the first page.
+    void setPrintPages();
+
     /// Reads a MusicXML document; returns the number of pages, or nothing if it cannot be read.
     [[nodiscard]] std::optional<int> load(const std::string& musicXml);
     /// SVG of a page of the loaded document, counted from 1; empty for a page that does not exist.

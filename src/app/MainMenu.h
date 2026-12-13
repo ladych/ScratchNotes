@@ -24,6 +24,8 @@ struct FileActions
     std::function<void()> importAudio;
     std::function<void()> exportMidi;
     std::function<void()> exportMusicXml;
+    std::function<void()> exportPdf;
+    std::function<void()> exportSvg;
 };
 
 /// Actions of the menu "Bearbeiten".
@@ -113,7 +115,7 @@ public:
     bool perform(const InvocationInfo& info) override;
 
 private:
-    using ActionTable = std::array<std::pair<juce::CommandID, const std::function<void()>*>, 25>;
+    using ActionTable = std::array<std::pair<juce::CommandID, const std::function<void()>*>, 27>;
 
     [[nodiscard]] std::function<void()> actionFor(juce::CommandID commandID) const;
     /// Every command with its action.

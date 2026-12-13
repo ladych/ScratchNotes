@@ -7,6 +7,7 @@
 #include "app/JucePluginHost.h"
 #include "app/JuceTakeAudioLoader.h"
 #include "app/MainMenu.h"
+#include "app/PdfPrinter.h"
 #include "app/Theme.h"
 #include "app/TranscriptionThread.h"
 #include "app/WriterThread.h"
@@ -132,7 +133,8 @@ private:
     ui::GridCorrection gridCorrection_;
     ui::NoteCorrection noteCorrection_;
     ui::BeatTapper beatTapper_;
-    // Export (AP8): the score files of the last note detection, copied where the user wants them.
+    // Export (AP8, AP11): the score files of the last note detection, copied or printed where the user wants.
+    PdfPrinter pdfPrinter_;
     ui::ScoreExport scoreExport_;
     // Recording (AP2): the audio thread fills the session's rings, the writer thread writes the files.
     engine::InputMeter inputMeter_;

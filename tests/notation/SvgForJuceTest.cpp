@@ -126,6 +126,22 @@ TEST(SvgForJuceTest, FNA01_TextMovesOutOfTheGroupsWithItsPositionAndSizeTransfor
     EXPECT_FALSE(other->hasAttribute("font-size"));
 }
 
+TEST(SvgForJuceTest, FEX03_TheTitleOfAPrintedPageKeepsThePositionOfItsTspan)
+{
+    const auto svg = svgForJuce(R"svg(<svg width="2100px" height="2970px">
+  <svg viewBox="0 0 21000 29700"><g class="pgHead"><text font-size="0px">
+    <tspan x="10000" y="414" text-anchor="middle"><tspan font-size="607px">Riff</tspan></tspan>
+  </text></g></svg></svg>)svg",
+                                "#000000");
+    ASSERT_NE(svg, nullptr);
+
+    const auto* line = svg->getChildByName("text")->getChildByName("tspan");
+    EXPECT_DOUBLE_EQ(line->getDoubleAttribute("x"), 1000.0);
+    EXPECT_DOUBLE_EQ(line->getDoubleAttribute("y"), 41.4);
+    EXPECT_EQ(line->getStringAttribute("text-anchor"), "middle");
+    EXPECT_EQ(line->getChildByName("tspan")->getStringAttribute("font-size"), "60.7px");
+}
+
 /// A tempo mark as Verovio writes it: the note in its music font, quarter or eighth, then the text.
 std::string tempoMark(const char* note)
 {

@@ -153,7 +153,16 @@ AppComposition::AppComposition(theme::LookAndFeel& lookAndFeel, std::function<vo
                   {.positionSeconds = [this] { return transportControl_.positionSeconds(); },
                    .isPlaying = [this] { return transportControl_.isPlaying(); },
                    .outputLatencySeconds = [this] { return ui::outputLatencyMs(deviceInfo()) / 1000.0; }}),
-      scoreExport_(project_, fileSystem_, documentView_, [this] { return document_.currentFolder(); }),
+      scoreExport_(
+          project_,
+          fileSystem_,
+          documentView_,
+          [this] { return document_.currentFolder(); },
+          pdfPrinter_,
+          io::pathFromUtf8(juce::File::getSpecialLocation(juce::File::currentExecutableFile)
+                               .getSiblingFile("verovio-data")
+                               .getFullPathName()
+                               .toStdString())),
       latencySettings_(fileSystem_, settingsFile("latency-offset.txt")), latency_(latencySettings_),
       trackEditor_(model::Project{project_, &undoManager_}),
       recording_(
@@ -212,7 +221,9 @@ AppComposition::AppComposition(theme::LookAndFeel& lookAndFeel, std::function<vo
            .saveAs = [this] { saveAs(); },
            .importAudio = [this] { takeImport_.importAsNewVoice(); },
            .exportMidi = [this] { scoreExport_.exportAs(ui::ExportFormat::midi); },
-           .exportMusicXml = [this] { scoreExport_.exportAs(ui::ExportFormat::musicXml); }},
+           .exportMusicXml = [this] { scoreExport_.exportAs(ui::ExportFormat::musicXml); },
+           .exportPdf = [this] { scoreExport_.exportAs(ui::ExportFormat::pdf); },
+           .exportSvg = [this] { scoreExport_.exportAs(ui::ExportFormat::svg); }},
           {.undo = [this] { document_.undo(); },
            .redo = [this] { document_.redo(); },
            .canUndo = [this] { return document_.canUndo(); },

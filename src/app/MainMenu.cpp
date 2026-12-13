@@ -20,6 +20,8 @@ constexpr juce::CommandID fileSave = 0x1004;
 constexpr juce::CommandID fileSaveAs = 0x1005;
 constexpr juce::CommandID fileExportMidi = 0x1006;
 constexpr juce::CommandID fileExportMusicXml = 0x1007;
+constexpr juce::CommandID fileExportPdf = 0x100A;
+constexpr juce::CommandID fileExportSvg = 0x100B;
 constexpr juce::CommandID fileImportAudio = 0x1008;
 constexpr juce::CommandID editUndo = 0x1101;
 constexpr juce::CommandID editRedo = 0x1102;
@@ -94,6 +96,18 @@ constexpr std::array kCommands{
     CommandSpec{command::fileExportMusicXml,
                 i18n::marked("Export as MusicXML..."),
                 i18n::marked("Save the score with tablature and tempo as MusicXML file"),
+                i18n::marked("File"),
+                0,
+                0},
+    CommandSpec{command::fileExportPdf,
+                i18n::marked("Export as PDF..."),
+                i18n::marked("Print the score with tablature on A4 pages as PDF file"),
+                i18n::marked("File"),
+                0,
+                0},
+    CommandSpec{command::fileExportSvg,
+                i18n::marked("Export as SVG..."),
+                i18n::marked("Save the pages of the score as SVG graphics"),
                 i18n::marked("File"),
                 0,
                 0},
@@ -228,6 +242,8 @@ std::vector<juce::CommandID> menuCommands(int menuIndex)
                 command::fileImportAudio,
                 command::fileExportMidi,
                 command::fileExportMusicXml,
+                command::fileExportPdf,
+                command::fileExportSvg,
                 command::fileQuit};
     case 1:
         return {command::editUndo, command::editRedo, command::editAddVoice};
@@ -399,6 +415,8 @@ MainMenu::ActionTable MainMenu::actions() const
         {command::fileImportAudio, &file_.importAudio},
         {command::fileExportMidi, &file_.exportMidi},
         {command::fileExportMusicXml, &file_.exportMusicXml},
+        {command::fileExportPdf, &file_.exportPdf},
+        {command::fileExportSvg, &file_.exportSvg},
         {command::editUndo, &edit_.undo},
         {command::editRedo, &edit_.redo},
         {command::editAddVoice, &edit_.addVoice},

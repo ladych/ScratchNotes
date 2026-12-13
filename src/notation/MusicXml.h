@@ -74,4 +74,8 @@ struct WrittenNote
 /// per beat. Rests on the tablature staff are hidden.
 [[nodiscard]] std::string toMusicXml(const Score& score);
 
+/// The MusicXML with title as its movement title (F-EX-03), which Verovio draws above the first system;
+/// unchanged if it is no score.
+[[nodiscard]] std::string withTitle(const std::string& musicXml, const std::string& title);
+
 } // namespace snotes::notation

@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -571,6 +572,20 @@ std::vector<NoteValue> noteValues(std::int64_t start, std::int64_t length)
 namespace snotes::notation
 {
 
+namespace
+{
+
+std::string toText(const juce::XmlElement& root)
+{
+    juce::XmlElement::TextFormat format;
+    format.dtd = "<!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" "
+                 "\"http://www.musicxml.org/dtds/partwise.dtd\">";
+    format.newLineChars = "\n";
+    return root.toString(format).toStdString();
+}
+
+} // namespace
+
 std::string toMusicXml(const Score& score)
 {
     juce::XmlElement root{"score-partwise"};
@@ -589,11 +604,21 @@ std::string toMusicXml(const Score& score)
         for (const auto& measure : measures)
             writeMeasure(*part, score, index, measure, index == 0 ? score.bpm : 0.0);
     }
-    juce::XmlElement::TextFormat format;
-    format.dtd = "<!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" "
-                 "\"http://www.musicxml.org/dtds/partwise.dtd\">";
-    format.newLineChars = "\n";
-    return root.toString(format).toStdString();
+    return toText(root);
+}
+
+std::string withTitle(const std::string& musicXml, const std::string& title)
+{
+    const auto root = juce::parseXML(juce::String::fromUTF8(musicXml.c_str()));
+    if (root == nullptr || !root->hasTagName("score-partwise"))
+        return musicXml;
+    root->deleteAllChildElementsWithTagName("movement-title");
+    auto movementTitle = std::make_unique<juce::XmlElement>("movement-title");
+    movementTitle->addTextElement(juce::String::fromUTF8(title.c_str()));
+    // The movement title comes before the list of parts; a work would come before it.
+    const auto* first = root->getFirstChildElement();
+    root->insertChildElement(movementTitle.release(), first != nullptr && first->hasTagName("work") ? 1 : 0);
+    return toText(*root);
 }
 
 } // namespace snotes::notation
