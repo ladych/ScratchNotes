@@ -23,6 +23,9 @@ inline constexpr int kWindowHop = kWindowSamples - kOverlapSamples;
 inline constexpr int kNumPitches = 88;
 /// MIDI note of the lowest pitch bin, A0.
 inline constexpr int kLowestPitch = 21;
+/// The contour output resolves a third of a semitone: 3 bins per pitch, the middle one on the pitch.
+inline constexpr int kContourBinsPerSemitone = 3;
+inline constexpr int kNumContourBins = kNumPitches * kContourBinsPerSemitone;
 
 } // namespace snotes::transcription::basicpitch
 
@@ -30,13 +33,16 @@ namespace snotes::transcription
 {
 
 /// Output of the model over a whole recording: per frame and pitch the probability that a note sounds
-/// ("note") and that one starts ("onset").
+/// ("note") and that one starts ("onset"), and per frame and third of a semitone the probability of the
+/// pitch ("contour"), which shows bends and slides (F-TX-11).
 struct Activations
 {
     int numFrames = 0;
     /// numFrames x kNumPitches, frame-major.
     std::vector<float> frames;
     std::vector<float> onsets;
+    /// numFrames x kNumContourBins, frame-major.
+    std::vector<float> contours;
 
     [[nodiscard]] float frame(int frameIndex, int pitchIndex) const
     {
@@ -46,6 +52,12 @@ struct Activations
     [[nodiscard]] float onset(int frameIndex, int pitchIndex) const
     {
         return onsets[index(frameIndex, pitchIndex)];
+    }
+
+    [[nodiscard]] float contour(int frameIndex, int bin) const
+    {
+        return contours[(static_cast<std::size_t>(frameIndex) * basicpitch::kNumContourBins) +
+                        static_cast<std::size_t>(bin)];
     }
 
     [[nodiscard]] static std::size_t index(int frameIndex, int pitchIndex)

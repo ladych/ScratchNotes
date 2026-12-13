@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -203,6 +204,9 @@ std::vector<Piece> piecesOf(const std::vector<Segment>& segments, const Measure&
     return pieces;
 }
 
+/// Events whose last note starts a slide to the next event (F-TX-11).
+using SlidingOut = std::set<const ScoreEvent*>;
+
 /// The staff of notes (1) or of tablature (2) of a voice.
 struct Staff
 {
@@ -210,6 +214,7 @@ struct Staff
     std::size_t strings = 0;
     /// Index of the voice's part.
     std::size_t part = 0;
+    const SlidingOut* slidingOut = nullptr;
 
     [[nodiscard]] bool tablature() const { return number == 2; }
     [[nodiscard]] const char* voice() const { return tablature() ? "5" : "1"; }
@@ -298,11 +303,64 @@ void addBeam(juce::XmlElement& note, Beam beam)
     element->addTextElement(kBeamNames.at(static_cast<std::size_t>(beam)));
 }
 
+juce::XmlElement& technicalOf(juce::XmlElement& notations)
+{
+    auto* technical = notations.getChildByName("technical");
+    return technical != nullptr ? *technical : *notations.createNewChildElement("technical");
+}
+
 void addTechnical(juce::XmlElement& notations, const tab::Placement& placement, const Staff& staff)
 {
-    auto* technical = notations.createNewChildElement("technical");
-    addText(*technical, "string", juce::String{static_cast<int>(staff.strings) - placement.string});
-    addText(*technical, "fret", juce::String{placement.fret});
+    auto& technical = technicalOf(notations);
+    addText(technical, "string", juce::String{static_cast<int>(staff.strings) - placement.string});
+    addText(technical, "fret", juce::String{placement.fret});
+}
+
+/// A bend up by semitones, with release if it goes back (F-TX-11).
+void addBend(juce::XmlElement& notations, const transcription::Technique& technique)
+{
+    auto* bend = technicalOf(notations).createNewChildElement("bend");
+    addText(*bend, "bend-alter", juce::String{technique.bend});
+    if (technique.release)
+        bend->createNewChildElement("release");
+}
+
+/// The line of a slide (F-TX-11); each staff has its own line number, as their notes alternate per bar.
+void addSlide(juce::XmlElement& notations, const char* type, const Staff& staff)
+{
+    auto* slide = notations.createNewChildElement("slide");
+    slide->setAttribute("type", type);
+    slide->setAttribute("number", staff.number);
+    if (std::string_view{type} == "start")
+        slide->setAttribute("line-type", "solid");
+}
+
+/// What a bend shows above the tablature, as guitarists write it: "½", "full", "1½" and so on, with an
+/// arrow up and, with release, one down.
+juce::String bendText(const transcription::Technique& technique)
+{
+    const int halves = technique.bend;
+    juce::String amount;
+    if (halves == 2)
+        amount = "full";
+    else if (halves / 2 > 0)
+        amount = juce::String{halves / 2};
+    if (halves % 2 != 0)
+        amount += juce::String::charToString(0x00BD);
+    return juce::String::charToString(0x2191) + amount +
+           (technique.release ? juce::String::charToString(0x2193) : juce::String{});
+}
+
+/// Small text above the tablature at the next note: the bend, or "sl." for a slide, since Verovio draws the
+/// line of a slide only on the staff of notes.
+void addTabText(juce::XmlElement& measure, const juce::String& text, const Staff& staff)
+{
+    auto* direction = measure.createNewChildElement("direction");
+    direction->setAttribute("placement", "above");
+    auto* words = direction->createNewChildElement("direction-type")->createNewChildElement("words");
+    words->setAttribute("font-size", "8");
+    words->addTextElement(text);
+    addText(*direction, "staff", juce::String{staff.number});
 }
 
 /// staff, beam and notations of a note; leading tells whether it is the first note of its chord, which
@@ -322,6 +380,13 @@ void addNoteTail(
         addTupletBrackets(*notations, piece, staff.tablature());
     if (chordNote.placement)
         addTechnical(*notations, *chordNote.placement, staff);
+    const auto& technique = piece.event->technique;
+    if (leading && piece.first && technique.bend > 0)
+        addBend(*notations, technique);
+    if (leading && piece.first && technique.slide)
+        addSlide(*notations, "stop", staff);
+    if (leading && !piece.tieStart && staff.slidingOut->contains(piece.event))
+        addSlide(*notations, "start", staff);
     if (notations->getNumChildElements() == 0)
         note.removeChildElement(notations, true);
 }
@@ -356,7 +421,9 @@ void writeNote(juce::XmlElement& measure,
     addNoteTail(*note, chordNote, piece, staff, leading);
 }
 
-void writeGrace(juce::XmlElement& measure, const ChordNote& chordNote, const Staff& staff, bool leading)
+/// slideOut: the grace note slides to its event (F-TX-11).
+void writeGrace(
+    juce::XmlElement& measure, const ChordNote& chordNote, const Staff& staff, bool leading, bool slideOut)
 {
     auto* note = measure.createNewChildElement("note");
     note->createNewChildElement("grace")->setAttribute("slash", "yes");
@@ -366,8 +433,13 @@ void writeGrace(juce::XmlElement& measure, const ChordNote& chordNote, const Sta
     addText(*note, "voice", staff.voice());
     addText(*note, "type", "eighth");
     addText(*note, "staff", juce::String{staff.number});
+    if (!chordNote.placement && !slideOut)
+        return;
+    auto* notations = note->createNewChildElement("notations");
     if (chordNote.placement)
-        addTechnical(*note->createNewChildElement("notations"), *chordNote.placement, staff);
+        addTechnical(*notations, *chordNote.placement, staff);
+    if (slideOut)
+        addSlide(*notations, "start", staff);
 }
 
 void writeRest(juce::XmlElement& measure, const Piece& piece, const Staff& staff)
@@ -395,13 +467,19 @@ void writePiece(juce::XmlElement& measure, const Piece& piece, const Staff& staf
         writeRest(measure, piece, staff);
         return;
     }
+    const auto& graces = piece.event->graces;
     if (piece.first)
-        for (const auto& grace : piece.event->graces)
+        for (std::size_t grace = 0; grace < graces.size(); ++grace)
         {
-            const auto notes = notesOn(grace, staff);
+            const auto notes = notesOn(graces[grace], staff);
+            const bool slideOut = piece.event->technique.slide && grace + 1 == graces.size();
             for (std::size_t index = 0; index < notes.size(); ++index)
-                writeGrace(measure, notes[index], staff, index == 0);
+                writeGrace(measure, notes[index], staff, index == 0, slideOut && index == 0);
         }
+    if (piece.first && staff.tablature() && piece.event->technique.bend > 0)
+        addTabText(measure, bendText(piece.event->technique), staff);
+    if (piece.first && staff.tablature() && piece.event->technique.slide)
+        addTabText(measure, "sl.", staff);
     const auto notes = notesOn(piece.event->chord, staff);
     if (notes.empty())
         writeRest(measure, piece, staff);
@@ -478,12 +556,19 @@ void writeMeasure(
         addAttributes(*element, score, voice);
     if (measure.start == 0 && bpm > 0.0)
         addTempo(*element, bpm);
+    SlidingOut slidingOut;
+    for (std::size_t event = 1; event < voice.events.size(); ++event)
+        if (voice.events[event].technique.slide && voice.events[event].graces.empty())
+            slidingOut.insert(&voice.events[event - 1]);
     const auto pieces = piecesOf(segmentsOf(voice.events, measure), measure);
+    const auto strings = voice.fretboard.strings.size();
     for (const auto& piece : pieces)
-        writePiece(*element, piece, {.number = 1, .strings = voice.fretboard.strings.size(), .part = index});
+        writePiece(
+            *element, piece, {.number = 1, .strings = strings, .part = index, .slidingOut = &slidingOut});
     addText(*element->createNewChildElement("backup"), "duration", juce::String{measure.length});
     for (const auto& piece : pieces)
-        writePiece(*element, piece, {.number = 2, .strings = voice.fretboard.strings.size(), .part = index});
+        writePiece(
+            *element, piece, {.number = 2, .strings = strings, .part = index, .slidingOut = &slidingOut});
 }
 
 constexpr double kMicrosPerSecond = 1e6;

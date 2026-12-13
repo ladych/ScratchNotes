@@ -38,8 +38,12 @@ class FakeModel : public IPitchModel
 public:
     explicit FakeModel(std::vector<FakeNote> notes) : notes_(std::move(notes)) {}
 
-    void run(std::span<const float> /*window*/, std::span<float> frames, std::span<float> onsets) override
+    void run(std::span<const float> /*window*/,
+             std::span<float> frames,
+             std::span<float> onsets,
+             std::span<float> contours) override
     {
+        std::ranges::fill(contours, 0.0F);
         std::ranges::fill(frames, 0.0F);
         std::ranges::fill(onsets, 0.0F);
         for (const auto& note : notes_)

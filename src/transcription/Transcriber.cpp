@@ -20,7 +20,8 @@ std::vector<Note> inSeconds(const std::vector<FrameNote>& frameNotes)
         notes.push_back({.startSeconds = frameToSeconds(note.startFrame),
                          .endSeconds = frameToSeconds(note.endFrame),
                          .pitch = note.pitch,
-                         .amplitude = note.amplitude});
+                         .amplitude = note.amplitude,
+                         .technique = note.technique});
     return notes;
 }
 
@@ -59,7 +60,9 @@ std::optional<std::vector<Note>> transcribe(std::span<const float> audio,
     const auto activations = analysePitches(samples, model, progress);
     if (!activations)
         return std::nullopt;
-    auto notes = applyLevelGate(inSeconds(createNotes(*activations, settings.notes)), samples, settings.gate);
+    const auto frameNotes = detectTechniques(
+        createNotes(*activations, settings.notes), *activations, samples, settings.techniques);
+    auto notes = applyLevelGate(inSeconds(frameNotes), samples, settings.gate);
     if (settings.octaveUp)
         octaveDown(notes);
     std::erase_if(notes,

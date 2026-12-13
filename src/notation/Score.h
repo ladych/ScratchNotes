@@ -35,6 +35,8 @@ struct ScoreEvent
     std::vector<ScoreChord> graces;
     /// rhythm::QuantizedEvent::seconds of the event, which the corrections of its notes refer to (F-KO-04).
     double seconds = 0.0;
+    /// Bend of the note, or slide from the note or grace note before it (F-TX-11).
+    transcription::Technique technique;
 
     bool operator==(const ScoreEvent&) const = default;
 };

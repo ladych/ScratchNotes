@@ -471,6 +471,95 @@ TEST(MusicXmlTest, FNA01_VerovioDrawsTheScore)
     EXPECT_EQ(svg.find("class=\"tupletNum"), svg.rfind("class=\"tupletNum"));
 }
 
+ScoreEvent withTechnique(ScoreEvent event, transcription::Technique technique)
+{
+    event.technique = technique;
+    return event;
+}
+
+/// The children of the note with the id, as text.
+std::string noteWithId(const std::string& xml, const std::string& id)
+{
+    const auto start = xml.find("<note id=\"" + id + "\"");
+    EXPECT_NE(start, std::string::npos) << id;
+    return xml.substr(start, xml.find("</note>", start) - start);
+}
+
+TEST(MusicXmlTest, FTX11_ABendIsATechnicalOnBothStaffsWithItsAmountAboveTheTablature)
+{
+    const auto score = guitarScore(
+        {withTechnique(note(0, 24, {57}, {{.string = 3, .fret = 2}}), {.bend = 2, .release = true}),
+         withTechnique(note(24, 24, {57}, {{.string = 3, .fret = 2}}), {.bend = 1})});
+
+    const auto xml = toMusicXml(score);
+
+    const auto bend =
+        "<bend>\n              <bend-alter>2</bend-alter>\n              <release/>\n            </bend>";
+    EXPECT_THAT(noteWithId(xml, "n0_24_0_1_0_57_0"), HasSubstr(bend));
+    EXPECT_THAT(noteWithId(xml, "n0_24_0_2_0_57_0"), HasSubstr("<bend-alter>2</bend-alter>"));
+    EXPECT_THAT(noteWithId(xml, "n24_48_0_2_0_57_0"), HasSubstr("<bend-alter>1</bend-alter>"));
+    EXPECT_THAT(xml, HasSubstr("<words font-size=\"8\">&#8593;full&#8595;</words>"));
+    EXPECT_THAT(xml, HasSubstr("<words font-size=\"8\">&#8593;&#189;</words>"));
+    // Only the tablature gets the text.
+    EXPECT_EQ(xml.find("<staff>1</staff>\n    </direction>"), std::string::npos);
+    EXPECT_THAT(xml, HasSubstr("</direction-type>\n        <staff>2</staff>"));
+}
+
+TEST(MusicXmlTest, FTX11_ABendSaysHowFarInHalfAndWholeTones)
+{
+    const auto text = [](int bend)
+    {
+        const auto xml = toMusicXml(
+            guitarScore({withTechnique(note(0, 12, {57}, {{.string = 3, .fret = 2}}), {.bend = bend})}));
+        const auto start = xml.find("<words font-size=\"8\">") + 21;
+        return xml.substr(start, xml.find("</words>") - start);
+    };
+
+    EXPECT_EQ(text(1), "&#8593;&#189;");
+    EXPECT_EQ(text(2), "&#8593;full");
+    EXPECT_EQ(text(3), "&#8593;1&#189;");
+    EXPECT_EQ(text(4), "&#8593;2");
+}
+
+TEST(MusicXmlTest, FTX11_ASlideRunsFromTheLastNoteOfTheEventBefore)
+{
+    // E2 held over the bar line, then slid up to G2 in bar 2.
+    const auto score =
+        guitarScore({note(36, 24, {40}, {{.string = 0, .fret = 1}}),
+                     withTechnique(note(60, 12, {43}, {{.string = 0, .fret = 3}}), {.slide = true})},
+                    0,
+                    2);
+
+    const auto xml = toMusicXml(score);
+
+    EXPECT_THAT(xml, HasSubstr("<slide type=\"start\" number=\"1\" line-type=\"solid\"/>"));
+    EXPECT_THAT(xml, HasSubstr("<slide type=\"start\" number=\"2\" line-type=\"solid\"/>"));
+    EXPECT_THAT(noteWithId(xml, "n60_72_0_1_0_43_0"), HasSubstr("<slide type=\"stop\" number=\"1\"/>"));
+    EXPECT_THAT(noteWithId(xml, "n60_72_0_2_0_43_0"), HasSubstr("<slide type=\"stop\" number=\"2\"/>"));
+    EXPECT_THAT(xml, HasSubstr("<words font-size=\"8\">sl.</words>"));
+    // The start is on the second, tied note of E2, the one in bar 2.
+    const auto bar2 = xml.find("<measure number=\"2\"");
+    EXPECT_GT(xml.find("<slide type=\"start\" number=\"1\""), bar2);
+}
+
+TEST(MusicXmlTest, FTX11_ASlideFromAGraceNoteStartsThere)
+{
+    auto slid = withTechnique(note(12, 12, {43}, {{.string = 0, .fret = 3}}), {.slide = true});
+    slid.graces = {{.pitches = {36}, .shape = {{}}},
+                   {.pitches = {38, 41}, .shape = {{.string = 0, .fret = 1}, {}}}};
+
+    const auto xml = toMusicXml(guitarScore({note(0, 12, {40}, {{.string = 0, .fret = 0}}), slid}));
+
+    const auto grace = xml.find("<grace slash=\"yes\"/>");
+    const auto start = xml.find("<slide type=\"start\" number=\"1\"");
+    EXPECT_GT(start, grace);
+    EXPECT_LT(start, xml.find("<chord/>", grace));
+    EXPECT_THAT(noteWithId(xml, "n0_12_0_1_0_40_0"), Not(HasSubstr("<slide")));
+    EXPECT_THAT(noteWithId(xml, "n12_24_0_1_0_43_0"), HasSubstr("<slide type=\"stop\""));
+    // On the tablature the grace's second note is unplayable; the first still starts the slide.
+    EXPECT_THAT(xml, HasSubstr("<slide type=\"start\" number=\"2\""));
+}
+
 TEST(MusicXmlTest, FEX03_TheTitleComesBeforeTheParts)
 {
     const auto score = guitarScore({openLowE(0, 4)}, 0, 2);
