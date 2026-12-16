@@ -5,6 +5,7 @@
 #include "app/Theme.h"
 #include "app/TrackView.h"
 #include "model/Project.h"
+#include "ui/AudioStatus.h"
 #include "ui/TrackList.h"
 #include "ui/TransportControl.h"
 
@@ -53,6 +54,7 @@ private:
 
     juce::AudioDeviceManager& deviceManager_;
     const AudioDeviceSupervisor& deviceSupervisor_;
+    ui::DropoutCounter dropouts_;
     juce::TextButton addVoiceButton_;
     juce::TextButton startButton_;
     juce::TextButton playButton_;

@@ -253,7 +253,9 @@ void MainComponent::timerCallback()
         status = ui::beatGridSummary(project_);
     if (!status.empty())
         status += "   ·   ";
-    status += ui::audioStatusText(describeDevice(deviceManager_, deviceSupervisor_));
+    auto device = describeDevice(deviceManager_, deviceSupervisor_);
+    dropouts_.update(device, recording_.state() != ui::RecordingController::State::idle);
+    status += ui::audioStatusText(device);
     status_.setText(juce::String::fromUTF8(status.c_str()), juce::dontSendNotification);
 }
 

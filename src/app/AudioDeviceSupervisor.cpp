@@ -77,6 +77,10 @@ void AudioDeviceSupervisor::describe(ui::AudioDeviceInfo& info) const
     if (auto* device = deviceManager_.getCurrentAudioDevice())
     {
         info.xruns = device->getXRunCount();
+        const auto& load = audioCallback_.load();
+        info.slowCallbacks = load.lateCallbacks();
+        info.loadMean = load.meanLoad();
+        info.loadPeak = load.peakLoad();
         if (chosen != nullptr && !isOnChosenDevice(*chosen))
             info.replacedDevice = (chosen->getStringAttribute("deviceType") + ": " +
                                    chosen->getStringAttribute("audioOutputDeviceName"))

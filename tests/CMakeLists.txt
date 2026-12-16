@@ -3,6 +3,7 @@ add_executable(snotes_tests
     audio/DriverChoiceTest.cpp
     engine/AudioEngineTest.cpp
     engine/AudioRingBufferTest.cpp
+    engine/CallbackLoadTest.cpp
     engine/ClickTrackTest.cpp
     engine/EffectChainTest.cpp
     engine/InputMeterTest.cpp
@@ -110,4 +111,15 @@ find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)
     add_test(NAME TranslationsComplete
              COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/check-translations.py ${PROJECT_SOURCE_DIR})
+endif()
+
+# Offline soak test of Q-03 (docs/Dauertest.md). Always built, so it keeps compiling; run as a test only
+# with -DSNOTES_DAUERTEST=ON, because it takes 30 minutes: ctest -L dauertest --verbose
+add_executable(snotes_dauertest soak/Dauertest.cpp)
+target_link_libraries(snotes_dauertest PRIVATE snotes_core)
+snotes_enable_warnings(snotes_dauertest)
+snotes_copy_onnxruntime(snotes_dauertest)
+if(SNOTES_DAUERTEST)
+    add_test(NAME Dauertest COMMAND snotes_dauertest --minutes 30 --speed 1)
+    set_tests_properties(Dauertest PROPERTIES LABELS dauertest TIMEOUT 2400)
 endif()

@@ -13,6 +13,7 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 option(SNOTES_BUILD_APP "Build the JUCE desktop application" ON)
 option(SNOTES_BUILD_TESTS "Build the unit tests" ON)
+option(SNOTES_DAUERTEST "Register the 30 minute soak test (ctest -L dauertest, Q-03)" OFF)
 option(SNOTES_COVERAGE "Instrument the build for coverage (GCC/Clang)" OFF)
 option(SNOTES_ASIO "Windows: build with ASIO (Steinberg ASIO SDK, GPLv3)" ON)
 set(SNOTES_ASIO_SDK_DIR "" CACHE PATH "Windows: local ASIO SDK directory (contains common/iasiodrv.h); empty downloads it")

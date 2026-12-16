@@ -14,6 +14,10 @@ countries: de at ch li lu be
 # Statusleiste
 " above 10 ms" = " über 10 ms"
 " | XRuns: %1" = " | XRuns: %1"
+" | XRuns since recording start: %1" = " | XRuns seit Aufnahmestart: %1"
+" | Slow callbacks: %1" = " | Zu langsame Callbacks: %1"
+" | Slow callbacks since recording start: %1" = " | Zu langsame Callbacks seit Aufnahmestart: %1"
+" | CPU %1 % (peak %2 %)" = " | CPU %1 % (Spitze %2 %)"
 "%1 Hz | Buffer %2 (%3) | " = "%1 Hz | Buffer %2 (%3) | "
 "%1 inputs" = "%1 Eingänge"
 "%1 outputs" = "%1 Ausgänge"
