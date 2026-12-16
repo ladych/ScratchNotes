@@ -47,6 +47,8 @@ struct QuantizedEvent
     double weight = 0.0;
     std::vector<int> pitches;
     std::vector<std::vector<int>> graces;
+    /// Bend or slide of a single note (F-TX-11).
+    transcription::Technique technique;
 
     bool operator==(const QuantizedEvent&) const = default;
 };

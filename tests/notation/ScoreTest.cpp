@@ -132,6 +132,17 @@ TEST(ScoreTest, FNA01_GraceNotesKeepTheirTablature)
     EXPECT_EQ(score.voices.front().events[0].graces, graces);
 }
 
+TEST(ScoreTest, FTX11_EventsKeepTheirTechnique)
+{
+    auto voice = bass({{0}, {1}});
+    voice.events[1].technique = {.slide = true};
+
+    const auto score = buildScore({voice}, {.beatsPerBar = 4, .phase = 0});
+
+    EXPECT_EQ(score.voices.front().events[0].technique, transcription::Technique{});
+    EXPECT_EQ(score.voices.front().events[1].technique, (transcription::Technique{.slide = true}));
+}
+
 TEST(ScoreTest, FNA02_ScoresDifferInEveryPart)
 {
     const Score score{.beatsPerBar = 4, .pickupTicks = 0, .bars = 1, .voices = {{}}};
@@ -193,6 +204,9 @@ TEST(ScoreTest, FNA02_VoicesAndEventsDifferInEveryPart)
     EXPECT_NE(event, changed);
     changed = event;
     changed.graces = {{}};
+    EXPECT_NE(event, changed);
+    changed = event;
+    changed.technique.bend = 1;
     EXPECT_NE(event, changed);
 }
 

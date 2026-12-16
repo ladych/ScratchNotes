@@ -23,11 +23,15 @@ using namespace basicpitch;
 class FakeModel : public IPitchModel
 {
 public:
-    void run(std::span<const float> window, std::span<float> frames, std::span<float> onsets) override
+    void run(std::span<const float> window,
+             std::span<float> frames,
+             std::span<float> onsets,
+             std::span<float> contours) override
     {
         windows.emplace_back(window.begin(), window.end());
         std::ranges::fill(frames, static_cast<float>(windows.size() - 1));
         std::ranges::fill(onsets, window.front());
+        std::ranges::fill(contours, static_cast<float>(windows.size()) * 10.0F);
     }
 
     std::vector<std::vector<float>> windows;
@@ -71,6 +75,9 @@ TEST(PitchAnalysisTest, FTX02_JoinsTheWindowsWithoutOverlapAndTrimsToTheAudio)
     EXPECT_EQ(result->frame(kept - 1, 0), 0.0F);
     EXPECT_EQ(result->frame(kept, 0), 1.0F);
     EXPECT_EQ(result->frame(result->numFrames - 1, kNumPitches - 1), 1.0F);
+    EXPECT_EQ(result->contours.size(), static_cast<std::size_t>(result->numFrames) * kNumContourBins);
+    EXPECT_EQ(result->contour(kept - 1, kNumContourBins - 1), 10.0F);
+    EXPECT_EQ(result->contour(kept, 0), 20.0F);
 }
 
 TEST(PitchAnalysisTest, FTX01_ReportsProgressAndStopsWhenCancelled)

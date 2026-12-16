@@ -67,20 +67,39 @@ TEST(CommandLineTest, FTX02_HelpListsTheProfiles)
 
 TEST(NoteCsvTest, FTX02_WritesOneLinePerNoteWithDecimalPoints)
 {
-    const std::vector<Note> notes{
-        {.startSeconds = 0.5, .endSeconds = 1.25, .pitch = 40, .amplitude = 0.8F},
-        {.startSeconds = 2.0, .endSeconds = 2.123456, .pitch = 52, .amplitude = 0.4567F}};
+    const std::vector<Note> notes{{.startSeconds = 0.5, .endSeconds = 1.25, .pitch = 40, .amplitude = 0.8F},
+                                  {.startSeconds = 2.0,
+                                   .endSeconds = 2.123456,
+                                   .pitch = 52,
+                                   .amplitude = 0.4567F,
+                                   .technique = {.bend = 2, .release = true, .slide = true}}};
 
     EXPECT_EQ(notesToCsv(notes),
-              "start,end,pitch,amplitude\n0.5000,1.2500,40,0.800\n2.0000,2.1235,52,0.457\n");
-    EXPECT_EQ(notesToCsv({}), "start,end,pitch,amplitude\n");
+              "start,end,pitch,amplitude,bend,release,slide\n0.5000,1.2500,40,0.800,0,0,0\n"
+              "2.0000,2.1235,52,0.457,2,1,1\n");
+    EXPECT_EQ(notesToCsv({}), "start,end,pitch,amplitude,bend,release,slide\n");
 }
 
 TEST(NoteCsvTest, FTX05_ReadsWhatItWrote)
 {
-    const std::vector<Note> notes{{.startSeconds = 0.5, .endSeconds = 1.25, .pitch = 40, .amplitude = 0.75F}};
+    const std::vector<Note> notes{
+        {.startSeconds = 0.5, .endSeconds = 1.25, .pitch = 40, .amplitude = 0.75F},
+        {.startSeconds = 1.5, .endSeconds = 2.0, .pitch = 42, .amplitude = 0.5F, .technique = {.bend = 1}},
+        {.startSeconds = 2.0,
+         .endSeconds = 2.5,
+         .pitch = 47,
+         .amplitude = 0.5F,
+         .technique = {.slide = true}},
+        {.startSeconds = 3.0,
+         .endSeconds = 3.5,
+         .pitch = 47,
+         .amplitude = 0.5F,
+         .technique = {.release = true}}};
 
     EXPECT_EQ(notesFromCsv(notesToCsv(notes)), notes);
+    // Files from before F-TX-11 have no technique.
+    EXPECT_EQ(notesFromCsv("start,end,pitch,amplitude\n0.5,1.25,40,0.75\n"),
+              (std::vector<Note>{notes.front()}));
     EXPECT_EQ(notesFromCsv(notesToCsv({})), std::vector<Note>{});
     EXPECT_EQ(notesFromCsv(""), std::vector<Note>{});
 }
@@ -91,6 +110,9 @@ TEST(NoteCsvTest, FTX05_RejectsWhatIsNoNote)
     EXPECT_FALSE(notesFromCsv("start,end,pitch,amplitude\n0.5;1.0;40;0.5\n").has_value());
     EXPECT_FALSE(notesFromCsv("start,end,pitch,amplitude\n0.5,1.0;40,0.5\n").has_value());
     EXPECT_FALSE(notesFromCsv("start,end,pitch,amplitude\n0.5,1.0,40;0.5\n").has_value());
+    EXPECT_FALSE(notesFromCsv("start,end,pitch,amplitude\n0.5,1.0,40,0.5,1,0\n").has_value());
+    EXPECT_FALSE(notesFromCsv("start,end,pitch,amplitude\n0.5,1.0,40,0.5,1;0,0\n").has_value());
+    EXPECT_FALSE(notesFromCsv("start,end,pitch,amplitude\n0.5,1.0,40,0.5,1,0;0\n").has_value());
 }
 
 } // namespace

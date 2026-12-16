@@ -1,6 +1,7 @@
 #pragma once
 
 #include "transcription/BasicPitch.h"
+#include "transcription/Note.h"
 
 #include <vector>
 
@@ -30,6 +31,7 @@ struct FrameNote
     int pitch = 0;
     /// Mean note activation over the note, 0..1.
     float amplitude = 0.0F;
+    Technique technique;
 
     bool operator==(const FrameNote&) const = default;
 };

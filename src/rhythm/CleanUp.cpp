@@ -242,6 +242,18 @@ std::vector<Cluster> withGraceNotes(std::vector<Cluster> kept, double beatSecond
 
 } // namespace
 
+transcription::Technique techniqueOf(const Cluster& cluster)
+{
+    if (cluster.pitches.size() != 1)
+        return {};
+    const transcription::Note* strongest = nullptr;
+    for (const auto& note : cluster.notes)
+        if (note.pitch == cluster.pitches.front() &&
+            (strongest == nullptr || note.amplitude > strongest->amplitude))
+            strongest = &note;
+    return strongest == nullptr ? transcription::Technique{} : strongest->technique;
+}
+
 std::vector<Cluster> cleanUp(std::vector<Cluster> clusters,
                              std::span<const float> envelope,
                              std::span<const double> beats,
@@ -254,9 +266,10 @@ std::vector<Cluster> cleanUp(std::vector<Cluster> clusters,
         if (cluster.weight < rules.dropWeight ||
             (cluster.weight < rules.dropSoftWeight && cluster.flux < kStrongAttack))
             continue;
-        if (!kept.empty() && cluster.flux < kNoAttack && absorbedByPrevious(cluster, kept.back(), rules))
+        const bool noAttack = cluster.flux < kNoAttack && !techniqueOf(cluster).slide;
+        if (!kept.empty() && noAttack && absorbedByPrevious(cluster, kept.back(), rules))
             continue;
-        if (rules.dropGhostsUnderRinging && cluster.flux < kNoAttack && underRinging(cluster, kept))
+        if (rules.dropGhostsUnderRinging && noAttack && underRinging(cluster, kept))
             continue;
         if (rules.dropOctaveGhosts)
             cluster.pitches = withoutOctaves(cluster.pitches);

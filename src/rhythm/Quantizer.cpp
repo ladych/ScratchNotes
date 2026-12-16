@@ -157,7 +157,8 @@ Quantization quantize(const std::vector<Cluster>& clusters, std::span<const doub
                                  .seconds = onset->cluster->seconds,
                                  .weight = onset->cluster->weight,
                                  .pitches = onset->cluster->pitches,
-                                 .graces = onset->cluster->graces});
+                                 .graces = onset->cluster->graces,
+                                 .technique = techniqueOf(*onset->cluster)});
     }
     return result;
 }

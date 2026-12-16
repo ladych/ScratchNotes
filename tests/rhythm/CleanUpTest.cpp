@@ -84,6 +84,39 @@ TEST(CleanUpTest, FTX07_DropsLightNotesWithoutAttack)
                 ElementsAre(ElementsAre(40)));
 }
 
+TEST(CleanUpTest, FTX11_ANoteSlidToHasNoAttackButStays)
+{
+    auto slid = note(1.3, 0.4, 45);
+    slid.technique.slide = true;
+    auto ringing = note(1.3, 0.4, 52);
+    ringing.technique.slide = true;
+
+    EXPECT_THAT(pitchesOf(cleaned({note(1.0, 0.5, 40), slid}, Style::riff)),
+                ElementsAre(ElementsAre(40), ElementsAre(45)));
+    EXPECT_THAT(pitchesOf(cleaned({note(1.0, 0.5, 40), note(1.0, 0.5, 59), ringing}, Style::melody)),
+                ElementsAre(ElementsAre(40, 59), ElementsAre(52)));
+}
+
+TEST(CleanUpTest, FTX11_TheTechniqueOfAClusterComesFromItsStrongestNote)
+{
+    auto weak = note(1.0, 0.5, 40, 0.3F);
+    weak.technique.bend = 1;
+    auto strong = note(1.0, 0.5, 40, 0.9F);
+    strong.technique.bend = 2;
+    auto other = note(1.0, 0.5, 30, 0.95F);
+    other.technique.slide = true;
+    Cluster cluster;
+    cluster.pitches = {40};
+    cluster.notes = {weak, strong, weak, other};
+
+    EXPECT_EQ(techniqueOf(cluster), (transcription::Technique{.bend = 2}));
+    cluster.notes = {other};
+    EXPECT_EQ(techniqueOf(cluster), transcription::Technique{});
+    cluster.pitches = {40, 45};
+    cluster.notes = {strong};
+    EXPECT_EQ(techniqueOf(cluster), transcription::Technique{});
+}
+
 TEST(CleanUpTest, FTX07_ALightNoteJustBeforeAHeavyOneIsItsGraceNote)
 {
     const auto rules = rulesFor(Style::riff);

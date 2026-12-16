@@ -71,7 +71,8 @@ struct EventTab
 };
 
 /// String and fret for every note of the events, grace notes included, in one fingering (F-TB-01). strings
-/// has the fixed strings of the events in their order (F-TB-03); events beyond it are free.
+/// has the fixed strings of the events in their order (F-TB-03); events beyond it are free. A free note slid
+/// to stays on the string of the note it slides from (F-TX-11).
 [[nodiscard]] std::vector<EventTab> tabulate(const std::vector<rhythm::QuantizedEvent>& events,
                                              const Fretboard& fretboard,
                                              const std::vector<Strings>& strings = {});

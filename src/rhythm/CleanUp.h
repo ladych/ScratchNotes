@@ -30,6 +30,10 @@ struct Cluster
     std::vector<std::vector<int>> graces;
 };
 
+/// The technique of a cluster of one pitch, from its strongest note of that pitch (F-TX-11); chords have
+/// none.
+[[nodiscard]] transcription::Technique techniqueOf(const Cluster& cluster);
+
 /// Groups the notes (sorted by start) whose start is within 70 ms of the first note of a group.
 [[nodiscard]] std::vector<Cluster> clusterOnsets(const std::vector<transcription::Note>& notes,
                                                  double relativeAmplitude);
@@ -78,8 +82,8 @@ struct CleanUpRules
 [[nodiscard]] CleanUpRules rulesFor(Style style);
 
 /// Drops ghost notes, ringing overtones and slide starts and turns light notes just before strong ones into
-/// grace notes (F-TX-07, PoC clean_events). envelope is the onset strength with kDetailHop, beats the beat
-/// times around the notes (at least two).
+/// grace notes (F-TX-07, PoC clean_events). A note slid to has no attack of its own but stays (F-TX-11).
+/// envelope is the onset strength with kDetailHop, beats the beat times around the notes (at least two).
 [[nodiscard]] std::vector<Cluster> cleanUp(std::vector<Cluster> clusters,
                                            std::span<const float> envelope,
                                            std::span<const double> beats,

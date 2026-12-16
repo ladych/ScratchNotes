@@ -24,11 +24,11 @@ std::vector<float> padded(std::span<const float> audio)
     return result;
 }
 
-/// Appends the frames of one window without its overlapping ends.
-void append(const std::vector<float>& window, std::vector<float>& target)
+/// Appends the frames of one window, cells values each, without its overlapping ends.
+void append(const std::vector<float>& window, std::vector<float>& target, int cells = kNumPitches)
 {
-    const auto first = window.begin() + static_cast<std::ptrdiff_t>(kDroppedFrames) * kNumPitches;
-    target.insert(target.end(), first, first + static_cast<std::ptrdiff_t>(kKeptFrames) * kNumPitches);
+    const auto first = window.begin() + static_cast<std::ptrdiff_t>(kDroppedFrames) * cells;
+    target.insert(target.end(), first, first + static_cast<std::ptrdiff_t>(kKeptFrames) * cells);
 }
 
 } // namespace
@@ -41,6 +41,7 @@ analysePitches(std::span<const float> audio, IPitchModel& model, const ProgressC
     std::vector<float> window(kWindowSamples);
     std::vector<float> frames(kCellsPerWindow);
     std::vector<float> onsets(kCellsPerWindow);
+    std::vector<float> contours(static_cast<std::size_t>(kFramesPerWindow) * kNumContourBins);
     Activations result;
     for (std::size_t index = 0; index < numWindows; ++index)
     {
@@ -51,15 +52,17 @@ analysePitches(std::span<const float> audio, IPitchModel& model, const ProgressC
         std::fill(std::copy_n(input.begin() + static_cast<std::ptrdiff_t>(start), count, window.begin()),
                   window.end(),
                   0.0F);
-        model.run(window, frames, onsets);
+        model.run(window, frames, onsets, contours);
         append(frames, result.frames);
         append(onsets, result.onsets);
+        append(contours, result.contours, kNumContourBins);
     }
     // unwrap_output trims to the length of the audio; ANNOTATIONS_FPS is an integer there.
     result.numFrames =
         static_cast<int>((audio.size() * kFramesPerSecond) / static_cast<std::size_t>(kSampleRate));
     result.frames.resize(Activations::index(result.numFrames, 0));
     result.onsets.resize(result.frames.size());
+    result.contours.resize(static_cast<std::size_t>(result.numFrames) * kNumContourBins);
     return result;
 }
 

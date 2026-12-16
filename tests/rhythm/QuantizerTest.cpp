@@ -141,6 +141,18 @@ TEST(QuantizerTest, FTX09_TheHeavierEventWinsAPosition)
     EXPECT_EQ(result.gridUse[0], 1);
 }
 
+TEST(QuantizerTest, FTX11_EventsKeepTheTechniqueOfTheirNote)
+{
+    auto cluster = clusterAt(1.0, 1.5, 1.0, 40);
+    cluster.notes = {
+        {.startSeconds = 1.0, .endSeconds = 1.5, .pitch = 40, .amplitude = 0.8F, .technique = {.bend = 2}}};
+
+    const auto result = quantize({cluster}, kBeats);
+
+    ASSERT_EQ(result.events.size(), 1U);
+    EXPECT_EQ(result.events[0].technique, (transcription::Technique{.bend = 2}));
+}
+
 TEST(QuantizerTest, FTX09_GapsOverHalfABeatStay)
 {
     const auto result = quantize({clusterAt(0.0, 0.5, 1.0, 40), clusterAt(3.0, 3.5, 1.0, 41)}, kBeats);
@@ -172,6 +184,9 @@ TEST(QuantizerTest, FTX09_ResultsDifferInEveryField)
     EXPECT_NE(other, event);
     other = event;
     other.graces = {{39}};
+    EXPECT_NE(other, event);
+    other = event;
+    other.technique.slide = true;
     EXPECT_NE(other, event);
     const Quantization quantization{.events = {event}, .gridUse = {1, 0, 0, 0}};
     EXPECT_NE(quantization, (Quantization{.events = {}, .gridUse = {1, 0, 0, 0}}));
