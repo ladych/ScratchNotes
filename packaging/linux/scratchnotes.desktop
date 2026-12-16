@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Scratch Notes
+Comment=Record improvisations and see them as notes and tablature
+Comment[de]=Improvisationen aufnehmen und als Noten und Tabulatur sehen
+Exec=scratchnotes %F
+Icon=scratchnotes
+Categories=AudioVideo;Audio;Music;
+Keywords=guitar;bass;tab;notation;recording;
+Terminal=false

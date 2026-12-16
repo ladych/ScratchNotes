@@ -77,6 +77,8 @@ scratchnotes-transcribe --out ergebnisse "Gitarre Take 1 DI.wav" "Bass Take 1 DI
 
 CLion liest `CMakePresets.json` direkt; die Presets `coverage`, `asan` und `tsan` bauen nur die Tests.
 
+**Release-Pakete:** Der Workflow *Release* baut ein AppImage für Linux und einen Installer für Windows (Inno Setup), bei einem Tag `v<Version>` als Release-Entwurf. Ablauf, Bedienbarkeitstest (Q-11) und Abnahme M4 stehen in `docs/Release-Test.md`, der 30-Minuten-Dauertest (Q-03) in `docs/Dauertest.md`.
+
 `docs/Windows-Test.md` ist das Testprotokoll für ASIO/WASAPI, Geräteausfall, Absturz und Import auf den Windows-Rechnern im Proberaum (AP10).
 
 ## Qualitätsregeln

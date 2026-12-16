@@ -1,0 +1,146 @@
+name: Release
+
+# Release packages (AP11, issue #58): AppImage for Linux and an Inno Setup installer for Windows. On a tag
+# v<version> they go to a draft GitHub release; the tag must match project(VERSION) in CMakeLists.txt. Runs
+# by hand and on pull requests that change the packaging, so the packages are tried before a release.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - 'packaging/**'
+      - 'resources/Icon/**'
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  LINUX_JUCE_DEPS: >-
+    libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev
+    libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev
+    libxrandr-dev libxrender-dev libgl1-mesa-dev
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Read the version from CMakeLists.txt
+        id: read
+        run: |
+          version=$(sed -nE 's/^project\(ScratchNotes VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version $version"
+          if [[ "$GITHUB_REF" == refs/tags/v* && "${GITHUB_REF#refs/tags/v}" != "$version" ]]; then
+            echo "::error::Tag ${GITHUB_REF#refs/tags/} does not match project(VERSION $version) in CMakeLists.txt"
+            exit 1
+          fi
+
+  appimage:
+    name: Linux AppImage
+    needs: version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y ninja-build xvfb $LINUX_JUCE_DEPS
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSNOTES_BUILD_TESTS=OFF
+      - name: Build
+        run: cmake --build build --target ScratchNotes
+      - name: Get appimagetool
+        run: |
+          curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+      - name: Pack
+        env:
+          APPIMAGETOOL: ${{ github.workspace }}/appimagetool
+          # The runner has no FUSE; both AppImages unpack themselves instead.
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: packaging/linux/make-appimage.sh build ${{ needs.version.outputs.version }} dist
+      # The program must start from the package: all libraries found, no crash in the first seconds.
+      - name: Start test
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          set +e
+          timeout 15 xvfb-run -a dist/ScratchNotes-*.AppImage
+          status=$?
+          echo "exit status $status"
+          [[ $status -eq 124 ]]
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScratchNotes-AppImage
+          path: dist/*.AppImage
+
+  installer:
+    name: Windows installer
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+      - name: Configure
+        run: cmake -S . -B build -A x64 -DSNOTES_BUILD_TESTS=OFF
+      - name: Build
+        run: cmake --build build --config Release --target ScratchNotes --parallel
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+      - name: Pack
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" `
+            "/DAppVersion=${{ needs.version.outputs.version }}" `
+            "/DSourceDir=${{ github.workspace }}\build\src\ScratchNotes_artefacts\Release" `
+            "/DOutputDir=${{ github.workspace }}\dist" `
+            packaging\windows\ScratchNotes.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # Silent install into a temporary folder: the program and its files land where the shortcuts point.
+      - name: Install test
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist\ScratchNotes-*-Setup.exe | Select-Object -First 1
+          $target = Join-Path $env:RUNNER_TEMP "ScratchNotes"
+          Start-Process -Wait -FilePath $setup.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/CURRENTUSER", "/DIR=$target"
+          foreach ($file in "Scratch Notes.exe", "onnxruntime.dll", "verovio-data") {
+            if (-not (Test-Path (Join-Path $target $file))) { Write-Error "$file missing"; exit 1 }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScratchNotes-Windows-Installer
+          path: dist/*.exe
+
+  release:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [version, appimage, installer]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft \
+            --title "Scratch Notes ${{ needs.version.outputs.version }}" --generate-notes
